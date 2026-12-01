@@ -395,6 +395,33 @@ in 13 of 13 runs, and never called `end_call` in the same reply as the closing
 question (10 of 10; the test now asserts it). Nothing in code holds such an
 ending any more, as the gate did once per check.
 
+On 2026-12-01 that replay began closing over the garbled answer every time: 0 of
+5 at the commit where every live test had passed on November 30, with that
+commit's lockfile, so the model's behavior had changed, not the code. In the
+replay the agent had said "Thank you" to the garbled reply and moved on to the
+copay, and Sol now took that as settling the topic. The closing paragraph gained
+one sentence: thanking them for a reply does not make it an answer. With it, Sol
+asked the garbled answer again 17 of 20, and
+`test_closing_question_follows_the_last_benefit_topic`, the same call with a clear
+answer, still got the closing question 20 of 20.
+
+Every wording tried also raised how often
+`test_copay_not_paid_after_a_met_maximum_is_still_asked` goes on to the deductible
+instead of the out-of-network copay: main's prompt 13 of 100, the chosen sentence
+23 of 100. Longer wordings cost more. "Your own acknowledgment does not settle a
+topic: one whose reply was garbled past what context can fix is still open"
+passed both closing tests 10 of 10 but failed the copay test 16 of 30. The same
+idea in "Reading the line" failed it 12 of 40. Telling the model to apply
+"Reading the line" to every topic at closing, or that a topic is open "only if
+the reply gave no answer at all" with declines and yes-or-no answers named as
+answers, had it reaudit answered topics (in-network coinsurance, a limit's places)
+and failed the closing-follows test 5 of 10, against 10 of 10 on main's prompt.
+"Judge each topic by what the representative said, not by your own turns" failed
+each closing test 1 of 10.
+
+Gemini 3.8 Flash, the fallback, still closed over the garbled answer on that
+replay 10 of 10, with the sentence or without it.
+
 `verification_complete` is now the model's own judgment that every topic is
 settled; the report carries it as given. A reader of the report that treats it
 as proof every topic was asked takes that on trust.
@@ -459,6 +486,13 @@ amount, and every model still asked. It was left out, since it cannot fail. The
 topic-15 test failed once, on the grader. The topic-11 test's failure on Sol was
 a question clarifying a garbled telehealth answer, which the test accepts.
 On the final prompt, Sol passed all four tests 10 of 10.
+
+"Reading the line" also covers a reply garbled on its own turn. When the closing
+started missing the garbled out-of-pocket answer on 2026-12-01 (see Benefit
+topics are settled by the prompt), a test gave that answer right after the
+question: Sol asked again 5 of 5 on the prompt of the time and 10 of 10 with the
+closing sentence added. Gemini 3.8 Flash asked again 6 of 10 and 3 of 10. The
+closing sentence matters for a reply already moved past, as in the recorded call.
 
 **Code and coverage:** [`verification.md`](../src/prompts/verification.md)
 and [`test_unsettled_answers.py`](../test/interview/test_unsettled_answers.py).

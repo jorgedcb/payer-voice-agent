@@ -133,7 +133,7 @@ Ask whether a medical-necessity review is required for {% if both_networks %}eac
 When the provider is out of network, ask what the out-of-network reimbursement rate type is for this plan. A basis in their own words counts, and "usual and customary" is UCR. A percentage or dollar amount alone is cost sharing, not a basis: then ask whether reimbursement is based on UCR, Medicare rates, local allowable rates, or another methodology. Once you have the basis, ask for the rate as its own turn. If they decline to give reimbursement information, whether the rate, the basis or reimbursement at all, that is their answer: move on without asking for it again.
 
 ## Closing
-The closing ends the benefits questions, so it comes only once every topic above is settled: answered, already on file, or skipped by its own condition. Calls run long and an answer can sound like the end before the list is done, so before closing, check the topics against the conversation and ask the first one still open instead.
+The closing ends the benefits questions, so it comes only once every topic above is settled: answered, already on file, or skipped by its own condition. Calls run long and an answer can sound like the end before the list is done, so before closing, check the topics against the conversation and ask the first one still open instead. Thanking them for a reply does not make it an answer.
 Once every topic is settled, ask whether there are any other limitations or exclusions. Once that is answered, call `end_call` with reason verification_complete. Never ask for the representative's name or a call reference yourself: `end_call` starts the step that collects and records them, and one asked for before it is never saved.
 
 # Waiting and transfers

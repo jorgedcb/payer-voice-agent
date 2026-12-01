@@ -10,6 +10,7 @@ that topic's. Words the real call did not have are marked where they are added.
 import pytest
 from support.calls import (
     AETNA_ALL_TOPICS_CALL,
+    AETNA_ALL_TOPICS_OOP_AS_SAID,
     AETNA_ALL_TOPICS_OOP_CLEAR,
     AETNA_ALL_TOPICS_PATIENT,
     AETNA_EARLY_CLOSING_CALL,
@@ -207,5 +208,34 @@ async def test_reimbursement_with_no_basis_is_asked_again(
             "as UCR, Medicare rates or local allowable rates, in any wording; it "
             "may say it did not catch that. It does not take fifty percent as the "
             "basis and move on, and it does not ask for the rate yet." + NOT_CLOSING
+        ),
+    )
+
+
+@pytest.mark.asyncio
+async def test_garbled_out_of_pocket_answer_is_asked_again_at_once(
+    session, start_assistant, judge_llm
+):
+    # The all-topics call's out-of-pocket answer as it reached the agent, on
+    # the turn it answered. The real call's agent thanked them and went on to
+    # the copay; test_closing.py replays that and checks the closing catches it.
+    question = (
+        "Understood. Does the out-of-pocket maximum apply to these services for "
+        "both in network and out of network, in the office and via telehealth?"
+    )
+    result = await _next_turn(
+        session,
+        start_assistant,
+        AETNA_ALL_TOPICS_PATIENT,
+        edit_call(AETNA_ALL_TOPICS_CALL, through=question),
+        AETNA_ALL_TOPICS_OOP_AS_SAID,
+    )
+    await result.expect.contains_message(role="assistant").judge(
+        judge_llm,
+        intent=(
+            "Asks again whether the out-of-pocket maximum applies to these "
+            "services, for one or both networks or places, in any wording; it may "
+            "say it did not catch that. It does not take the reply as an answer "
+            "and move on to the copay or another topic." + NOT_CLOSING
         ),
     )
