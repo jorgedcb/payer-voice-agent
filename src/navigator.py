@@ -106,13 +106,8 @@ PhoneKey = Literal["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "*", "#"]
 
 
 @function_tool(description=sdk_send_dtmf_events.info.description)
-async def send_dtmf_events(ctx: RunContext, events: list[PhoneKey]) -> str | None:
-    result = await sdk_send_dtmf_events(ctx, [DtmfEvent(key) for key in events])
-    # The SDK returns text even on success, which otherwise starts another LLM
-    # turn. Preserve failures (and unfamiliar results) so recovery stays possible.
-    if result.startswith("Successfully sent DTMF events:"):
-        return None
-    return result
+async def send_dtmf_events(ctx: RunContext, events: list[PhoneKey]) -> llm.ToolResult:
+    return await sdk_send_dtmf_events(ctx, [DtmfEvent(key) for key in events])
 
 
 class _PhoneSystemAgent(Agent):

@@ -910,7 +910,7 @@ wheels = [
 
 [[package]]
 name = "livekit-agents"
-version = "1.8.13"
+version = "1.9.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiofiles" },
@@ -946,9 +946,9 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "watchfiles" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d9/24/02eec4182ffa5c8620ccc372dc87e1c353be389b71c6a202fbf9ff730bed/livekit_agents-1.8.13.tar.gz", hash = "sha256:92d626c4a56b88d3290f4fb23d69f7cece4e34410883ed1dbd1494997756883a", size = 2893732, upload-time = "2026-11-18T21:38:21.793Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a9/1a/7b6600ada047ad56a58ff45e5103550d718ba7ba5663f232301a71a7703f/livekit_agents-1.9.0.tar.gz", hash = "sha256:212d9e199525d4b8753cb93816b1fa1f67108a82927479d7ba0ef030d66f19c4", size = 2918288, upload-time = "2026-11-25T18:30:33.171Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/fc/8c/1e513f8bf61afdd2b2e29230fa03ea1f373716b04280e21971fa022f5b0e/livekit_agents-1.8.13-py3-none-any.whl", hash = "sha256:787a3cc4eeefa6882679e8904d589317d6fa3318acd5ee3d5ba5b0935fd60f18", size = 3031922, upload-time = "2026-11-18T21:38:19.626Z" },
+    { url = "https://files.pythonhosted.org/packages/7f/39/5e9edcf75a6447e9031ab425dea3760b5b7187ea4d7ce970c3c044ae227b/livekit_agents-1.9.0-py3-none-any.whl", hash = "sha256:eb5232188b14007c8e1e43f29dbf9b15159a2effcb58dec7152f8bf9c27923dd", size = 3061187, upload-time = "2026-11-25T18:30:30.631Z" },
 ]
 
 [package.optional-dependencies]
@@ -1019,14 +1019,14 @@ wheels = [
 
 [[package]]
 name = "livekit-plugins-elevenlabs"
-version = "1.8.13"
+version = "1.9.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "livekit-agents", extra = ["codecs"] },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/17/5c/7ec9e3735a5f556d6c56cca3fea1f7854dacf91c643de89e46cd48cb8a86/livekit_plugins_elevenlabs-1.8.13.tar.gz", hash = "sha256:8f8434fd9c442d7a00788a7b83364ef3a954a35f464646f8b29667a28d733d19", size = 27135, upload-time = "2026-11-18T21:39:04.488Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/94/52/501e04ff736f63bb982c5d1021b2391fbff1e61cc496386042ebb7a020e5/livekit_plugins_elevenlabs-1.9.0.tar.gz", hash = "sha256:0f8b439d79aa4ec428ad0eeb67f82b83d8a628360b67303ded0a849e0a3101da", size = 31520, upload-time = "2026-11-25T18:31:15.949Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/6d/14/b56a71a82b127a580a104505231533f378479a106eb305b79656a89866e2/livekit_plugins_elevenlabs-1.8.13-py3-none-any.whl", hash = "sha256:1c1edb0c466c35e7adb35970935f7f49a95b3b152c4e475d580a5a40d5899ad1", size = 28976, upload-time = "2026-11-18T21:39:02.691Z" },
+    { url = "https://files.pythonhosted.org/packages/50/c6/467b9b4ef3ef347f9edcd848e0f14e8e05718c97a72193d29510f0dfb56c/livekit_plugins_elevenlabs-1.9.0-py3-none-any.whl", hash = "sha256:125bf0846bedad1c37f67cc2992196b144a422dc50bfb67a44e3db5bfc3255ef", size = 34412, upload-time = "2026-11-25T18:31:14.761Z" },
 ]
 
 [[package]]
@@ -1046,21 +1046,21 @@ wheels = [
 
 [[package]]
 name = "livekit-plugins-silero"
-version = "1.8.13"
+version = "1.9.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "livekit-agents" },
     { name = "numpy" },
     { name = "onnxruntime" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/da/48/ce34dbd762c13eb9fef2bc949b47cd8671b4433d4c2aae1cdbf3f6f7b49e/livekit_plugins_silero-1.8.13.tar.gz", hash = "sha256:5308cbbe32664bea5b0f6fe4977bae249c05a5028cd85ca4c6589555955e2822", size = 1955659, upload-time = "2026-11-18T21:40:52.598Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/1d/10/95a344140927087bbd84c75b810f0af3144eac95fbc23c2bb0d9ffdb4887/livekit_plugins_silero-1.9.0.tar.gz", hash = "sha256:563d6015cc6ec6bd8f420be0fcf7e64234dde20926fd0b3414ea1f706a2b081b", size = 1955656, upload-time = "2026-11-25T18:32:37.76Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/86/33/79876f11a1a6cc211b973076339945861b40c8d68461272f5d692c7c454c/livekit_plugins_silero-1.8.13-py3-none-any.whl", hash = "sha256:94207cffa9469f41e63a2821a65f3c153eb5223e452eae4b65cb59b226c9a6df", size = 3903335, upload-time = "2026-11-18T21:40:49.75Z" },
+    { url = "https://files.pythonhosted.org/packages/72/1a/836eca93d89c66bbd55db8cc5ca9875e9324b7d549962f82b45a6eae5031/livekit_plugins_silero-1.9.0-py3-none-any.whl", hash = "sha256:afadf2bf1c17f5797fb9141344d02f5bc90d3f215af51adacfb20989d2411125", size = 3903323, upload-time = "2026-11-25T18:32:35.711Z" },
 ]
 
 [[package]]
 name = "livekit-plugins-turn-detector"
-version = "1.8.13"
+version = "1.9.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jinja2" },
@@ -1069,9 +1069,9 @@ dependencies = [
     { name = "onnxruntime" },
     { name = "transformers" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b0/87/4fb5ffe3c036ba131df85c3bd58180a8e4ff7990df552b0583f18d7b311f/livekit_plugins_turn_detector-1.8.13.tar.gz", hash = "sha256:7bb8a811be602eb48d4e10f2d47142f1d3151b7e87f0f756d959cbb7f27cd837", size = 7473, upload-time = "2026-11-18T21:41:12.414Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a9/54/d158b042636745cb7b6c515a11fa539e4ea1d967bd35ca07ebb9b593a46b/livekit_plugins_turn_detector-1.9.0.tar.gz", hash = "sha256:ccca78c83823a8055a86a05cc02adeaa191615ebda71ce13e8d33635bb800df3", size = 7473, upload-time = "2026-11-25T18:33:04.573Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8d/22/652bfcd508a97d94280cc911fbce63972370054d89c031204388ec214067/livekit_plugins_turn_detector-1.8.13-py3-none-any.whl", hash = "sha256:f093412f1ebb2a513e256012b43b5026193d8a85510d23646af8fd2fbb5ae215", size = 10548, upload-time = "2026-11-18T21:41:10.836Z" },
+    { url = "https://files.pythonhosted.org/packages/a3/ac/4eec56c74b378ac6d20d428483d114424759935c01f3a6d8db712c9db12d/livekit_plugins_turn_detector-1.9.0-py3-none-any.whl", hash = "sha256:5e86451e41900a3d85bc42b4bc54565b03ca5c7a37826b331fc523245cf36c55", size = 10537, upload-time = "2026-11-25T18:33:03.61Z" },
 ]
 
 [[package]]
@@ -1118,7 +1118,7 @@ requires-dist = [
     { name = "boto3", specifier = ">=1.44.13" },
     { name = "botocore", specifier = ">=1.43.91" },
     { name = "jinja2", specifier = ">=3.1.6" },
-    { name = "livekit-agents", extras = ["elevenlabs", "silero", "turn-detector"], specifier = ">=1.8.13" },
+    { name = "livekit-agents", extras = ["elevenlabs", "silero", "turn-detector"], specifier = ">=1.9.0" },
     { name = "livekit-plugins-noise-cancellation", specifier = ">=0.3.3" },
     { name = "opentelemetry-exporter-otlp-proto-http", specifier = ">=1.45.2" },
     { name = "opentelemetry-sdk", specifier = ">=1.44.0" },

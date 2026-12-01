@@ -1,4 +1,4 @@
-"""Successful keypad input ends the turn; failed input remains recoverable."""
+"""Successful keypad input ends the turn; a failure goes back to the model."""
 
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, call
@@ -40,14 +40,13 @@ async def test_successful_keypad_input_needs_no_model_followup(keypad):
         call(code=2, digit="2"),
         call(code=11, digit="#"),
     ]
-    assert result is None, (
+    assert not result.reply_required, (
         "Successful keypad input must end without another model response."
     )
 
 
 async def test_keypad_failure_is_returned_to_the_model(keypad):
     publish = AsyncMock(side_effect=RuntimeError("synthetic publish failure"))
-    result = await keypad(call_context(publish), [DtmfEvent("2"), DtmfEvent("#")])
-    assert "Failed to send DTMF event: 2" in result
-    assert "synthetic publish failure" in result
+    with pytest.raises(llm.ToolError):
+        await keypad(call_context(publish), [DtmfEvent("2"), DtmfEvent("#")])
     publish.assert_awaited_once_with(code=2, digit="2")
