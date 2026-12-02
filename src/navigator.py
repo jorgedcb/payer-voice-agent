@@ -27,8 +27,6 @@ from typing import Final, Literal
 
 from livekit.agents import (
     Agent,
-    ModelSettings,
-    NotGiven,
     RunContext,
     TurnHandlingOptions,
     function_tool,
@@ -38,7 +36,6 @@ from livekit.agents import (
 from livekit.agents.beta.tools import EndCallTool
 from livekit.agents.beta.tools import send_dtmf_events as sdk_send_dtmf_events
 from livekit.agents.beta.workflows.utils import DtmfEvent
-from livekit.agents.inference.llm import ReasoningSetting
 
 from dispatch import CallSpec
 from interview import InterviewAgent
@@ -51,9 +48,14 @@ PROMPT = "navigator"
 # The navigator's own model, overriding the session's. The tests run against
 # these constants.
 NAVIGATOR_LLM = "openai/gpt-6-sol"
-# Off, as in the interview: the navigator also writes the first words a person
-# hears when they pick up.
-NAVIGATOR_LLM_REASONING: Final = "none"
+# Reasoning effort per phase, sent with each turn so one client serves the
+# whole call. The menu talks to a machine, which waits: without reasoning,
+# asked for "the numbers after the letters" of an ID with a digit between two
+# groups of letters, it keyed that digit too, and it handed calls to payers' AI
+# assistants that greeted it without a name. The queue is where most people
+# pick up, and without reasoning the turn that hands off to them has the
+# shorter tail (docs/decisions.md).
+PHASE_REASONING: Final[dict[Phase, str]] = {"menu": "medium", "hold": "none"}
 # Takes over only when the primary's endpoint errors, never on output quality. Chosen
 # from a different vendor so one provider outage cannot take both. Historical
 # results are in docs/decisions.md#model-selection.
@@ -77,15 +79,11 @@ HOLD_TURN_HANDLING = TurnHandlingOptions(
 )
 
 
-def navigator_primary_llm(
-    model: str = NAVIGATOR_LLM,
-    reasoning: ReasoningSetting | NotGiven = NAVIGATOR_LLM_REASONING,
-) -> inference.LLM:
-    """The navigator's primary LLM as production builds it. The tests build theirs
-    here too, overriding only what a comparison run names."""
-    return inference.LLM(
-        model=model, reasoning=reasoning, extra_kwargs={"parallel_tool_calls": False}
-    )
+def navigator_primary_llm(model: str = NAVIGATOR_LLM) -> inference.LLM:
+    """The navigator's primary LLM as production builds it. The tests build
+    theirs here too, overriding only the model a comparison run names. It sets
+    no reasoning effort: each phase sends its own with every turn."""
+    return inference.LLM(model=model, extra_kwargs={"parallel_tool_calls": False})
 
 
 def navigator_llm() -> llm.LLM:
@@ -172,18 +170,29 @@ class _PhoneSystemAgent(Agent):
         # Dial-time date, handed to the interview so the whole call agrees on it.
         self._call_date = call_date
         self._llm_model = llm_model
+        self._reasoning_effort = PHASE_REASONING[phase]
 
     async def llm_node(self, chat_ctx, tools, model_settings):
-        # The prompt asks for one tool call and no text; this makes it a rule the
-        # model cannot break. Plain text from this agent would be synthesized
+        # Agent.default.llm_node, with two changes. tool_choice is "required":
+        # the prompt asks for one tool call and no text, and this makes it a rule
+        # the model cannot break. Plain text from this agent would be synthesized
         # straight into the payer's menu, so there is no turn where text is right.
-        # Per-agent on purpose: the interview agent must keep free text.
+        # Per-agent on purpose: the interview agent must keep free text. And the
+        # turn carries its phase's reasoning effort, which the default does not
+        # pass; the fallback adapter hands it to whichever model answers.
         #
         # Successful speech/keypad actions return None and end the tool chain.
         # Errors can still request recovery. If recovery exhausts max_tool_steps,
         # the SDK drops the forced call rather than speaking text into the menu.
-        model_settings = ModelSettings(tool_choice="required")
-        return Agent.default.llm_node(self, chat_ctx, tools, model_settings)
+        async with self._llm_model.chat(
+            chat_ctx=chat_ctx,
+            tools=tools,
+            tool_choice="required",
+            conn_options=self.session.conn_options.llm_conn_options,
+            extra_kwargs={"reasoning_effort": self._reasoning_effort},
+        ) as stream:
+            async for chunk in stream:
+                yield chunk
 
     @function_tool()
     async def wait(self) -> None:

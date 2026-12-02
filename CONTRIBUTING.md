@@ -50,8 +50,23 @@ Live behavior tests require `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and
 `LIVEKIT_API_SECRET` and make billable inference requests:
 
 ```bash
-uv run --no-sync pytest test/ -q --tb=short -m "live and not quarantine"
+uv run --no-sync pytest test/ -q --tb=short -n 4 -m "live and not quarantine"
 ```
+
+The tests wait on inference, not the CPU, so `-n` runs them side by side (the
+whole suite in about two and a half minutes at four workers, against about
+seven one at a time). LiveKit Inference answers a project's surplus requests
+with 429s, which fail a test like a regression would; other runs on the same
+project count against it too. A failure with `APIStatusError` or
+`APIConnectionError` in it says nothing about the agent, so run it again with
+fewer workers. To measure how often a test passes, repeat it with `--count`:
+
+```bash
+uv run --no-sync pytest test/navigator/test_menu.py -k aetna -n 4 --count 10
+```
+
+Workers don't print a passing test's output, so `pytest -s` shows the
+transcripts `show_response` prints only without `-n` (or with `-n 0`).
 
 CI skips the live suite when credentials are unavailable, including on fork PRs.
 A green `live-tests` check can therefore mean the suite was skipped. State

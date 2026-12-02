@@ -38,9 +38,10 @@ selection by participant kind rather than assuming the same model fits both.
 
 ## Model selection
 
-**Decision:** both the interview and the navigator use GPT-6 Sol with reasoning
-effort `none`, with Gemini 3.8 Flash as their provider-error fallback. Fallback
-does not evaluate response quality.
+**Decision:** both the interview and the navigator use GPT-6 Sol, with Gemini
+3.8 Flash as their provider-error fallback. The interview and the navigator's
+queue phase run at reasoning effort `none`; the navigator's menu phase runs at
+`medium`. Fallback does not evaluate response quality.
 
 **History:** on a seeded stage-direction failure context, Gemma spoke stage
 directions in 6 of 10 runs and GPT-4.1 in 0 of 10. This motivated the interview
@@ -96,6 +97,39 @@ handed off on its lone "Okay?".
 The navigator then went to effort `none`, to match the interview, without
 re-running those tests on it. The two formerly quarantined navigator tests were
 measured at `none` later (below); of the rest, only the pickup turn above is.
+
+In December 2026 the menu phase went to `medium`. On 2026-12-02, Horizon Blue
+Cross Blue Shield of New Jersey asked seven calls for "just the numbers after
+the letters" of IDs with a digit between two groups of letters, and the
+navigator keyed that digit along with the numbers on all seven; the line
+rejected the ID and the call went no further. Replayed from those calls, `none`
+keyed the stray digit 10 of 10 times, and `medium`, the provider's default and
+`high` 0 of 30, 0 of 30 and 1 of 30. Asked for the same keypad call with nothing
+else in context, `none` and `low` got it wrong 6 of 6 times and `medium` and
+`high` right 6 of 6; asked for the digits as plain text, `none` was right 15 of
+15. Rewording or removing the prompt's member-ID lines changed nothing. The
+effort is pinned rather than left to the provider's default, which can change
+on its side.
+
+Reasoning in the menu also tells people from payers' assistants apart. At
+`none`, 5 of the 9 calls on 2026-12-02 that were handed off before reaching a
+queue went to an assistant, each on an unnamed "How can I help you today?",
+and on one the interview recorded benefits Aetna's assistant read out; the 4
+people who answered before a queue all gave their names. At `medium` the Aetna
+tests passed 70 of 70, and a person picking up right after a BlueCard transfer
+was handed off 30 of 30; an unnamed one may first be asked for a
+representative, which costs them one turn.
+
+A phone menu waits for the caller. A menu turn took (16 runs each, median and
+p90) 1,245 / 2,549 ms at `medium`, 1,048 / 1,739 ms at the provider's default
+and 1,661 / 2,034 ms at `high`; a named person picking up while the call was
+still in the menu, 1,030 / 1,410, 980 / 1,082 and 1,048 / 1,209 ms.
+
+Of 125 pickups on 2026-12-02's calls, 112 came in the queue phase, where the
+handoff turn at `none` took 1,053 ms (median of 20, p90 1,191) against 1,104
+ms (p90 1,561) at the provider's default, so the queue stays at `none`.
+LiveKit takes an effort per request as well as per client, so the navigator's
+one adapter, carried across the switch, sends each turn its phase's effort.
 
 More reasoning does not stand in for those interview rules. With them taken out
 of the prompts, Sol failed the tests behind them at `none`, `minimal` and `low`

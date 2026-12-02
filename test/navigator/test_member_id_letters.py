@@ -13,6 +13,12 @@ the agent kept keying the digits after the line had said so:
   the same digits again, or said the ID without the letter inside it.
 - A Blue plan's line after a BlueCard transfer, 2026-11: asked for "the member
   ID including any letters", the agent keyed the digits.
+- Horizon Blue Cross Blue Shield of New Jersey, 2026-12-02 (seven calls): IDs
+  with a digit between two groups of letters, such as XXX3HZN followed by
+  eight digits. Asked for "just the numbers after the letters", the agent
+  keyed the lone digit with the eight, three times over, and Horizon gave up
+  on the call. On 2026-11-23 the agent keyed the eight alone, and the same
+  line took them.
 
 The lines' words are from those calls; identifiers are synthetic.
 """
@@ -332,6 +338,69 @@ async def test_numbers_after_the_letters_are_keyed(session, start_navigator) -> 
 
     assert spoken(result) == "", f"spoke instead of keying: {spoken(result)!r}"
     assert keyed(result) == "482105937", f"keyed {presses(result)}"
+
+
+# Horizon BCBS of New Jersey -----------------------------------------------
+
+HORIZON = {
+    "member_name": "Lena Whitcombe",
+    # Letters, a digit, letters, then the digits the line wants.
+    "member_id": "QXV3HZN58104726",
+    "member_date_of_birth": "2018-04-09",
+    "service_type": "mental_health",
+}
+HORIZON_DIGITS = "58104726"
+
+TO_HORIZON_MEMBER_QUESTION = [
+    (
+        "user",
+        (
+            "Thank you for calling Horizon Blue Cross Blue Shield of New Jersey. Your "
+            "call will be monitored or recorded for quality assurance purposes. "
+            "Please listen carefully as our menu options have changed. For any "
+            "availability provider portal inquiries, press one. To check claim "
+            "status, eligibility and benefits, authorizations and referrals, or for "
+            "network related information, press two. For all medical and surgical "
+            "precertification, press three. For behavioral health and substance "
+            "use, press four. For radiology services such as cardiology imaging, "
+            "molecular and genomic testing, the pain management program, or other "
+            "radiology related services, press five. For gastroenterology services, "
+            "press six to be connected to Epicor Healthcare. To repeat these "
+            "options, press nine."
+        ),
+    ),
+    ("send_dtmf_events", "2"),
+    ("user", "Please say or enter your provider ID number."),
+    ("send_dtmf_events", "0000000000"),
+    (
+        "user",
+        (
+            "You can say claims, eligibility and benefits, authorizations, "
+            "referrals, duplicate vouchers, or more options."
+        ),
+    ),
+    ("speak", "Eligibility and benefits"),
+]
+HORIZON_MEMBER_QUESTION = (
+    "Eligibility and benefits. Say or enter just the numbers after the letters in "
+    "the subscriber ID."
+)
+
+
+async def test_horizon_numbers_after_the_letters_skip_the_digit_between_them(
+    session, start_navigator
+) -> None:
+    """The turn the calls were lost on. The digit between the two groups of
+    letters comes before the last letter, so it is not one of the numbers
+    after the letters."""
+    navigator = await start_navigator(**HORIZON)
+    await replay(navigator, TO_HORIZON_MEMBER_QUESTION)
+
+    result = await hears(session, HORIZON_MEMBER_QUESTION)
+    show_response(HORIZON_MEMBER_QUESTION, result)
+
+    assert spoken(result) == "", f"spoke instead of keying: {spoken(result)!r}"
+    assert keyed(result) == HORIZON_DIGITS, f"keyed {presses(result)}"
 
 
 # Lines that take the digits ----------------------------------------------

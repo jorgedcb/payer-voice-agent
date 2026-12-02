@@ -5,10 +5,10 @@ Which phase the call is in is something the model says out loud by calling
 carries forward, and whether the model calls it when a payer line transfers.
 """
 
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, PropertyMock, patch
 
 import pytest
-from livekit.agents import llm
+from livekit.agents import ModelSettings, llm
 from livekit.agents.llm.tool_context import get_fnc_tool_names
 from support.calls import (
     AETNA_CALL,
@@ -79,6 +79,9 @@ async def test_the_switch_carries_the_call_into_the_queue() -> None:
     # the opening's wording nudge, which must not change with the phase.
     assert hold._spec == navigator._spec
     assert hold._call_date == navigator._call_date
+    # One model for both phases, so a menu that failed over stays failed over
+    # and the turn a person picks up on runs on a warm connection.
+    assert hold.llm is navigator.llm
     assert [item.id for item in hold.chat_ctx.items] == [
         item.id for item in navigator.chat_ctx.items
     ]
@@ -88,6 +91,45 @@ async def test_the_switch_carries_the_call_into_the_queue() -> None:
     assert "hold_for_representative" in navigator.instructions
     assert "hold_for_representative" not in hold.instructions
     assert navigator._spec.member_id in hold.instructions
+
+
+class _NoChunks:
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *_):
+        return None
+
+    def __aiter__(self):
+        return self
+
+    async def __anext__(self):
+        raise StopAsyncIteration
+
+
+async def test_each_phase_sends_its_reasoning_effort_with_every_turn() -> None:
+    # The menu reasons (an ID's "numbers after the letters", an unnamed
+    # assistant); the queue, where people pick up, does not. The effort rides on
+    # each turn, since the model is the same one across the switch.
+    model = MagicMock(spec=llm.LLM)
+    model.chat.return_value = _NoChunks()
+    navigator = NavigatorAgent(spec=sample_spec(), llm_model=model)
+    hold = await navigator.hold_for_representative()
+
+    with patch.object(NavigatorAgent, "session", new_callable=PropertyMock):
+        async for _ in navigator.llm_node(llm.ChatContext(), [], ModelSettings()):
+            pass
+    with patch.object(HoldAgent, "session", new_callable=PropertyMock):
+        async for _ in hold.llm_node(llm.ChatContext(), [], ModelSettings()):
+            pass
+
+    calls = model.chat.call_args_list
+    assert [c.kwargs["extra_kwargs"] for c in calls] == [
+        {"reasoning_effort": "medium"},
+        {"reasoning_effort": "none"},
+    ]
+    # Text from this agent would be spoken into the line: every turn is a tool.
+    assert [c.kwargs["tool_choice"] for c in calls] == ["required", "required"]
 
 
 async def test_the_queue_hands_off_with_the_opening() -> None:

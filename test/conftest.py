@@ -11,8 +11,9 @@ file:
 LK_TEST_REASONING sets the interview model's reasoning effort. With neither
 set, the interview's LLM is built exactly as production builds it
 (agent.primary_llm); with only LK_TEST_MODEL, that model runs at its provider's
-default effort. The navigator's works the same way without the effort knob:
-unset, it is navigator.navigator_primary_llm; named, the provider's default.
+default effort. The navigator's has no effort knob: unset, it is
+navigator.navigator_primary_llm; named, that model. Either way each phase sends
+its own effort with every turn (navigator.PHASE_REASONING).
 
 The judge is neither: it is pinned (JUDGE_MODEL), so a comparison run changes
 the model under test and not the grader.
@@ -132,12 +133,9 @@ async def navigator_llm(request):
     would hide which model the prompt was actually measured against."""
     if request.config.getoption("--offline"):
         pytest.skip("requires LiveKit inference")
-    if NAVIGATOR_TEST_MODEL is None:
-        model = navigator.navigator_primary_llm()
-    else:
-        model = navigator.navigator_primary_llm(
-            model=NAVIGATOR_TEST_MODEL, reasoning=NOT_GIVEN
-        )
+    model = navigator.navigator_primary_llm(
+        NAVIGATOR_TEST_MODEL or navigator.NAVIGATOR_LLM
+    )
     async with model:
         yield model
 

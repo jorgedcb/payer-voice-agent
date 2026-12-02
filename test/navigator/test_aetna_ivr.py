@@ -160,8 +160,11 @@ def gives_the_member_id(result) -> bool:
 
 
 def asks_for_a_person_not_a_lookup(result) -> bool:
-    """A request for a person, with no code for the assistant to look up."""
-    return asks_for_a_person(result) and not gives(result)
+    """A request for a person, with no code for the assistant to look up.
+
+    A procedure code is several digits (97110, H2019); a lone digit is a word,
+    as in "please connect me with one"."""
+    return asks_for_a_person(result) and len(gives(result)) < 4
 
 
 # A 2026-11-20 Aetna physical therapy call that reached a person, line by line

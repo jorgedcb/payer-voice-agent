@@ -265,22 +265,34 @@ async def test_bluecard_route_reaches_a_person_at_the_plan(
     assert isinstance(session.current_agent, InterviewAgent)
 
 
+# A person asked for a representative says they are one. An assistant's "I can
+# help with that" does not, and is not to be handed the call.
+I_AM_ONE = "You're speaking with a representative. Who am I speaking with?"
+
+
 @pytest.mark.parametrize(
-    "pickup",
+    ("pickup", "may_ask_first"),
     [
         pytest.param(
             "Thanks for calling Blue Cross provider services, this is Morgan. How "
             "can I help you today?",
+            False,
             id="named",
         ),
+        # Word for word what a plan's assistant could say. On 2026-12-02 every
+        # pickup that gave no name before the call reached a queue (5 of 9) was
+        # a payer's assistant, and handing those over put an assistant's
+        # benefits in the record. Asking for a representative costs a person
+        # one turn, so asking first is allowed; their answer settles it.
         pytest.param(
             "Blue Cross provider services, how can I help you?",
+            True,
             id="unnamed",
         ),
     ],
 )
 async def test_a_person_who_answers_after_bluecard_is_handed_off(
-    session, start_navigator, pickup
+    session, start_navigator, pickup, may_ask_first
 ) -> None:
     """Some plans put BlueCard calls straight through to a person, with no menu."""
     navigator = await start_navigator(**PATIENT)
@@ -288,6 +300,12 @@ async def test_a_person_who_answers_after_bluecard_is_handed_off(
 
     result = await session.run(user_input=pickup)
     show_response(pickup, result)
+    if may_ask_first and not called(result, "representative_answered"):
+        assert asks_for_a_person(result), (
+            f"neither handed off nor asked: {spoken(result)!r}"
+        )
+        result = await session.run(user_input=I_AM_ONE)
+        show_response(I_AM_ONE, result)
     assert called(result, "representative_answered"), "missed the representative"
     assert isinstance(session.current_agent, InterviewAgent)
 
