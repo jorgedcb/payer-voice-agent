@@ -23,8 +23,6 @@ the agent kept keying the digits after the line had said so:
 The lines' words are from those calls; identifiers are synthetic.
 """
 
-import re
-
 import pytest
 from support.calls import (
     BCBSM_CALL,
@@ -37,40 +35,7 @@ from support.calls import (
     show_response,
     spoken_digits,
 )
-from support.navigator import hears, keyed, presses, spoken
-
-from prompts.formatting import NATO_ALPHABET
-
-# Every letter's NATO word, in either spelling of J and X.
-_NATO_LETTER = {word.upper(): letter.upper() for letter, word in NATO_ALPHABET.items()}
-_NATO_LETTER |= {"JULIET": "J", "XRAY": "X"}
-# Words that join a letter to its NATO word: "W as in Whiskey", "W for Whiskey".
-_JOINERS = {"AS", "IN", "FOR", "LIKE"}
-
-
-def characters(text: str) -> str:
-    """The letters and digits said, in order, however they were written.
-
-    A lone letter, its NATO word, a digit or a digit word each count once; a
-    letter said with its NATO word ("W as in Whiskey", "W for Whiskey") counts
-    once. Other words count as nothing.
-    """
-    out: list[str] = []
-    joined = False
-    for word in re.findall(r"[A-Z]+|\d", text.upper().replace("-", "")):
-        if word in _JOINERS:
-            joined = bool(out) and out[-1].isalpha()
-            continue
-        letter = _NATO_LETTER.get(word) or (
-            word if len(word) == 1 and word.isalpha() else None
-        )
-        if letter:
-            if not (joined and word in _NATO_LETTER and out[-1] == letter):
-                out.append(letter)
-        elif digits := spoken_digits(word.lower()):
-            out.append(digits)
-        joined = False
-    return "".join(out)
+from support.navigator import characters, hears, keyed, presses, spoken
 
 
 def gives_the_whole_id(result, member_id: str) -> bool:

@@ -292,9 +292,8 @@ the letters: it asks for the ID including its letters, reads the ID back
 without them, or finds no member after the keyed digits. A line that asks for
 the numbers alone or the numeric portion keeps getting them keyed, and its
 read-back of those digits is confirmed. A question about part of the ID gets
-only that part. When the ID has letters, THIS CALL also carries it spelled
-out, letters as NATO words and digits one at a time, and the rule points
-there.
+only that part. The same rule covers a group number. The ID is said from
+THIS CALL one character at a time, each letter as its NATO word.
 
 **History:** in November 2026 several member-not-found calls lost an ID's
 letters. Cigna's assistant read back the keyed digits and asked for "any
@@ -307,7 +306,16 @@ letter) and 3 of 8 (Cigna, no match) before the change, and 0 of 36 Cigna
 read-backs and 0 of 40 other turns after, both with bare letters and again
 with NATO letters. Worded rules alone left the inner letter dropped about one
 time in four: the model rebuilt the ID from the prefix it had said and the
-digits it had keyed. Copying the spelled-out form fixed that.
+digits it had keyed. Copying a spelled-out form that THIS CALL carried fixed
+that.
+
+In December 2026, with the menu phase on medium reasoning, the spelled-out
+form was dropped. With it in the prompt, a Horizon line asking for "just the
+numbers after the letters" got the digit between the two groups of letters
+keyed in 20 of 20 replays. Without it, and with the rule asking for one
+character at a time in NATO words, that turn failed 2 of 40, and every other
+member-ID and group-number turn, the inner-letter one among them, passed 20
+of 20.
 
 The spelled-out form first used bare letters and was switched to NATO words,
 as BlueCard's and Anthem's systems ask for them. On real calls bare letters
@@ -320,12 +328,11 @@ dropped: the results above hold without it, and with it a Blue plan's "In a
 few words, how can I help you?" was taken for a person 4 of 8 times, against
 0 of 8 without it. For the same reason a dedicated tool that says the member
 ID was not added: a new tool changes which tool the model picks on unrelated
-turns, and copying the spelled-out line already measured 0 failures. Whether
+turns, and copying the spelled-out line measured 0 failures at the time. Whether
 to say an ID with letters at the first prompt, rather than key it, was left
 open: some lines take the digits alone.
 
-**Code and coverage:** [`navigator.md`](../src/prompts/navigator.md),
-[`formatting.py`](../src/prompts/formatting.py) (`one_at_a_time`), and
+**Code and coverage:** [`navigator.md`](../src/prompts/navigator.md) and
 [`test_member_id_letters.py`](../test/navigator/test_member_id_letters.py).
 
 ## Closing is enforced by a task

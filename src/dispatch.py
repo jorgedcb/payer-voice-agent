@@ -38,6 +38,9 @@ class CallSpec(BaseModel):
     # Five digits. Some menus (BCBS Michigan) authenticate the member with it and
     # end the call without it.
     member_zip: str | None = None
+    # The plan's group number, as the clinic entered it. Some menus (BCBS Texas)
+    # ask for it when a member ID matches more than one policy, and loop without it.
+    group_number: str | None = None
     ivr_instructions: str | None = None
     cpt_codes: list[str]
     dx_code: str
@@ -111,6 +114,11 @@ class CallSpec(BaseModel):
         if not re.fullmatch(r"[A-Za-z]", value):
             raise ValueError("caller_last_initial must be a single letter A-Z")
         return value
+
+    @field_validator("group_number")
+    @classmethod
+    def _blank_is_none(cls, value: str | None) -> str | None:
+        return (value or "").strip() or None
 
     @field_validator("member_zip")
     @classmethod

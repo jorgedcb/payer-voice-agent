@@ -129,9 +129,8 @@ class _PhoneSystemAgent(Agent):
         # rather than the fallback pair.
         #
         # The prompt carries the values as the dispatcher sends them, except the
-        # date of birth, shown in the MM/DD/YYYY order a keypad takes and in words, and
-        # a member ID with letters, also shown spelled out for the lines that
-        # need it said. How a menu takes a value is a fact about the payer, not
+        # date of birth, shown in the MM/DD/YYYY order a keypad takes and in
+        # words. How a menu takes a value is a fact about the payer, not
         # the value: one line wants the member ID without its letter, another
         # wants the letter keyed as a digit, a third wants it spoken. A human
         # caller decides that per line, and so does the model, helped by

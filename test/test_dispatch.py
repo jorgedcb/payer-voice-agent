@@ -144,17 +144,22 @@ def test_member_zip_reaches_the_navigator_only_when_sent():
         assert "ZIP" not in rendered
 
 
-def test_a_member_id_with_letters_reaches_the_navigator_spelled_out():
-    """A phone system that needs the letters gets the ID said, and the model
-    copies it from here instead of rebuilding it from what it keyed."""
-    rendered = prompts.instructions(
-        "navigator", prepare(payload(member_id="cqp730W18265"))
+def test_the_provider_address_reaches_the_navigator():
+    """A representative or menu that asks the state the call is from gets it
+    from here; without it, the navigator once named a state it made up."""
+    rendered = prompts.instructions("navigator", prepare(payload()))
+    assert "Provider address: 123 Sample Street, Austin, Texas, 78701 (" in rendered
+
+
+def test_group_number_reaches_the_navigator_only_when_sent():
+    assert "Group number: 482910" in prompts.instructions(
+        "navigator", prepare(payload(group_number="482910"))
     )
-    assert (
-        "Member ID spelled out: Charlie Quebec Papa 7 3 0 Whiskey 1 8 2 6 5" in rendered
-    )
-    numeric = prompts.instructions("navigator", prepare(payload(member_id="907264318")))
-    assert "spelled out:" not in numeric
+    for missing in (None, "", "  "):
+        rendered = prompts.instructions(
+            "navigator", prepare(payload(group_number=missing))
+        )
+        assert "Group number" not in rendered
 
 
 @pytest.mark.parametrize(

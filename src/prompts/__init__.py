@@ -12,7 +12,6 @@ from dispatch import CallSpec
 
 from .formatting import (
     nato_spell,
-    one_at_a_time,
     service_label,
     speak_code,
     speak_cpt_codes,
@@ -90,6 +89,5 @@ def instructions(name: str, spec: CallSpec, *, phase: Phase = "menu") -> str:
         **spec.model_dump(),
         habilitative=spec.habilitative,
         therapy_benefit=spec.therapy_benefit,
-        member_id_spelled=one_at_a_time(spec.member_id),
         phase=phase,
     )
