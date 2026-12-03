@@ -7,7 +7,8 @@ at silence.
 """
 
 import logging
-from dataclasses import asdict
+import re
+from dataclasses import asdict, dataclass
 from datetime import date
 from typing import Any, Literal
 
@@ -18,12 +19,45 @@ from livekit.agents.job import get_job_context
 from call_reference import CallReferenceResult, CallReferenceTask
 from dispatch import CallSpec
 from prompts import END_CALL_DESCRIPTION, call_date_today, instructions
+from prompts.formatting import speak_phone
 
 logger = logging.getLogger(__name__)
 
 PROMPT = "verification"
 
 EndReason = Literal["verification_complete", "call_cannot_continue"]
+
+
+@dataclass
+class Redirect:
+    """Where the representative said to call for these benefits instead."""
+
+    phone_number: str
+    """Ten digits, as read back to the representative: "8005550123"."""
+
+    department: str | None = None
+    """Who the number reaches, in the representative's words: "behavioral health"."""
+
+
+# A US number: area code and exchange each start with 2 to 9. "1877555014", a
+# "1-877" reading short a digit, has ten digits but no such area code.
+_US_PHONE = re.compile(r"[2-9][0-9]{2}[2-9][0-9]{6}")
+
+
+def _us_phone_digits(phone_number: str) -> str | None:
+    """The number's ten digits, without a leading country code; None when they can't
+    be a US number."""
+    digits = re.sub(r"[^0-9]", "", phone_number)
+    if len(digits) == 11 and digits.startswith("1"):
+        digits = digits[1:]
+    return digits if _US_PHONE.fullmatch(digits) else None
+
+
+def _not_a_phone_number(phone_number: str) -> str:
+    """Why record_redirect refused the number, and what to do."""
+    if re.search(r"[A-Za-z]", phone_number):
+        return "Pass only the number's ten digits."
+    return "Not a ten-digit US phone number: ask the representative to repeat it."
 
 
 class InterviewAgent(Agent):
@@ -60,6 +94,7 @@ class InterviewAgent(Agent):
         # alone cannot guarantee the closing is complete.
         self._call_reference: CallReferenceResult | None = None
         self._closing = False
+        self._redirect: Redirect | None = None
         # One date for the whole call, captured at dial by the navigator: a call
         # that crosses midnight still composes the reference with the date the
         # payer logged it under.
@@ -72,6 +107,10 @@ class InterviewAgent(Agent):
     @property
     def call_date(self) -> date:
         return self._call_date
+
+    @property
+    def redirect(self) -> Redirect | None:
+        return self._redirect
 
     @function_tool()
     async def wait(self) -> None:
@@ -87,6 +126,40 @@ class InterviewAgent(Agent):
         presence checks need spoken answers, even during a wait. Resume
         verification when the representative is ready.
         """
+
+    @function_tool()
+    async def record_redirect(
+        self, phone_number: str, department: str | None = None
+    ) -> str:
+        """Record the number to call when this line can't give these benefits because
+        another department, plan or company handles them. Not when they keep giving
+        benefits and the number is only for one thing, like prior authorization. Call it
+        again if they correct the read-back.
+
+        Args:
+            phone_number: Ten digits, e.g. "8005550123".
+            department: Who it reaches, if they said, e.g. "behavioral health".
+        """
+        digits = _us_phone_digits(phone_number)
+        if digits is None:
+            raise ToolError(_not_a_phone_number(phone_number))
+        self._redirect = Redirect(
+            phone_number=digits, department=(department or "").strip() or None
+        )
+        self._stamp_redirect(self._redirect)
+        logger.info("Redirect number recorded")
+        return (
+            f'Recorded. Read it back: "That\'s {speak_phone(digits)}. Is that right?"'
+        )
+
+    @staticmethod
+    def _stamp_redirect(redirect: Redirect) -> None:
+        # Stamped when heard, not at end_call: a representative who hangs up
+        # after giving the number never lets the closing run. No job in tests.
+        try:
+            setattr(get_job_context(), "redirect", asdict(redirect))
+        except RuntimeError:
+            pass
 
     @function_tool(name="end_call", description=END_CALL_DESCRIPTION)
     async def end_call(self, ctx: RunContext, reason: EndReason) -> Any:

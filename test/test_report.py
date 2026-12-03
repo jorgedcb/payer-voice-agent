@@ -162,6 +162,27 @@ async def test_closed_call_reports_agent_closing(report_context, s3_client):
     await on_session_end(ctx)
 
 
+async def test_redirected_call_reports_agent_redirect(report_context, s3_client):
+    # What InterviewAgent.record_redirect stamps when the representative gives the
+    # number to call instead: stamped alone, since a representative who hangs up
+    # after giving it never lets the closing run.
+    ctx, payload = report_context
+    redirect = {"phone_number": "8775550142", "department": "behavioral health"}
+    ctx.redirect = redirect
+    expected = dict(payload, agent_redirect=redirect)
+    s3_client.add_response(
+        "put_object",
+        {},
+        {
+            "Bucket": "synthetic-reports",
+            "Key": "calls/call-123/report.json",
+            "Body": json.dumps(expected, ensure_ascii=False).encode("utf-8"),
+            "ContentType": "application/json",
+        },
+    )
+    await on_session_end(ctx)
+
+
 async def test_answered_and_closed_call_reports_both_stamps(
     report_context, s3_client, monkeypatch
 ):

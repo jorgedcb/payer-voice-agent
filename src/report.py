@@ -14,7 +14,7 @@ from livekit.agents import JobContext
 
 logger = logging.getLogger(__name__)
 
-# The one key this worker adds to the native report. LiveKit emits no webhook when
+# The keys this worker adds to the native report. This one: LiveKit emits no webhook when
 # the payer answers: the SIP leg joins the room while still dialing and its
 # later switch to "active" is only an attribute update. Only this worker sees
 # the answer, when create_sip_participant returns, so it stamps the moment here
@@ -25,6 +25,10 @@ ANSWERED_AT_KEY = "agent_answered_at"
 # InterviewAgent.end_call. Its reason is the model's own: verification_complete
 # when it judged every benefit topic settled, which nothing in code checks.
 CLOSING_KEY = "agent_closing"
+# Where the representative said to call for these benefits instead, when this line
+# could not give them: the number as read back, and the department if they named
+# one. Stamped by InterviewAgent.record_redirect as soon as it is heard.
+REDIRECT_KEY = "agent_redirect"
 # Events whose content the report already holds: the running usage total
 # (its final value is the report's `usage`) and copies of chat history items.
 # The SDK records the usage total on every metrics tick, about once a second,
@@ -80,11 +84,12 @@ async def on_session_end(ctx: JobContext) -> None:
         return
 
     # The SDK invokes this hook after finalizing the voice pipeline. No dispatch
-    # fields or derived transcript are added to the native artifact; the answer
-    # time is the single namespaced addition, and only for an answered call.
+    # fields or derived transcript are added to the native artifact; the agent's
+    # own stamps are the only namespaced additions.
     answered_at = getattr(ctx, "answered_at", None)
     # Named apart from `contextlib.closing`, which `_upload_report` uses.
     closing_stamp = getattr(ctx, "closing", None)
+    redirect = getattr(ctx, "redirect", None)
     try:
         report = ctx.make_session_report().to_dict()
         report["events"] = [
@@ -96,6 +101,8 @@ async def on_session_end(ctx: JobContext) -> None:
             report[ANSWERED_AT_KEY] = answered_at
         if closing_stamp is not None:
             report[CLOSING_KEY] = closing_stamp
+        if redirect is not None:
+            report[REDIRECT_KEY] = redirect
         body = json.dumps(report, ensure_ascii=False).encode("utf-8")
         if len(body) > MAX_REPORT_BYTES:
             logger.warning(

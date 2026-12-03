@@ -408,11 +408,16 @@ async def test_end_call_does_not_shut_down_if_collection_fails() -> None:
     assert agent.call_reference is None
 
 
-def test_interview_exposes_wait_and_end_call() -> None:
+def test_interview_exposes_no_reference_tools() -> None:
     agent = InterviewAgent(spec=load_sample_spec())
     # Reference collection belongs to the closing task; the interview can wait,
-    # or enter closing through end_call, which runs that task first.
-    assert {tool.info.name for tool in agent.tools} == {"wait", "end_call"}
+    # record another line's number, or enter closing through end_call, which
+    # runs that task first.
+    assert {tool.info.name for tool in agent.tools} == {
+        "wait",
+        "record_redirect",
+        "end_call",
+    }
 
 
 async def test_task_gets_the_interview_call_date() -> None:
