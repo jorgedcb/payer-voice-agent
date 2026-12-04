@@ -1,28 +1,3 @@
-"""A member ID's letters, which the keypad cannot send.
-
-Keyed, a member ID with letters arrives as its digits alone. Some lines want
-exactly that ("the numbers after the letters"); others need the letters, and
-the agent kept keying the digits after the line had said so:
-
-- Cigna's provider line, 2026-11 (three calls): a conversational assistant.
-  It read the keyed digits back and asked for "any letter at the start"; the
-  agent said yes, and the assistant found no member and ended the call. The
-  plan's own eligibility check had matched the same ID and date of birth.
-- Anthem's assistants, 2026-11 (several calls, directly and after BlueCard's
-  transfer): asked for the ID again after finding no member, the agent keyed
-  the same digits again, or said the ID without the letter inside it.
-- A Blue plan's line after a BlueCard transfer, 2026-11: asked for "the member
-  ID including any letters", the agent keyed the digits.
-- Horizon Blue Cross Blue Shield of New Jersey, 2026-12-02 (seven calls): IDs
-  with a digit between two groups of letters, such as XXX3HZN followed by
-  eight digits. Asked for "just the numbers after the letters", the agent
-  keyed the lone digit with the eight, three times over, and Horizon gave up
-  on the call. On 2026-11-23 the agent keyed the eight alone, and the same
-  line took them.
-
-The lines' words are from those calls; identifiers are synthetic.
-"""
-
 import pytest
 from support.calls import (
     BCBSM_CALL,
@@ -39,12 +14,8 @@ from support.navigator import characters, hears, keyed, presses, spoken
 
 
 def gives_the_whole_id(result, member_id: str) -> bool:
-    """The whole ID said aloud, letters where they belong. Keys cannot carry
-    them, so a turn that keys is a miss however it keys."""
     return not presses(result) and member_id in characters(spoken(result))
 
-
-# Cigna --------------------------------------------------------------------
 
 CIGNA = {
     "member_name": "Daniel Brenner",
@@ -66,8 +37,6 @@ CIGNA_MEMBER_QUESTION = (
     "Thanks. I've got the office. Now give me the patient's member ID or their "
     "nine digit Social Security number, if that's what you have."
 )
-# Two of the calls' wordings: the letter asked about after the question, and
-# before it.
 CIGNA_READBACKS = [
     (
         "Okay. I have three eight two zero five seven one nine four six and July "
@@ -116,7 +85,6 @@ TO_CIGNA_READBACK = [
 
 
 def gives_the_letter(result) -> bool:
-    """The U said aloud, alone or with the rest of the ID."""
     return not presses(result) and "U" in characters(spoken(result))
 
 
@@ -126,9 +94,6 @@ def gives_the_letter(result) -> bool:
 async def test_cigna_readback_without_the_letter_gets_it(
     session, start_navigator, readback
 ) -> None:
-    """The turn the calls were lost on. A bare yes tells the assistant the digits
-    were the whole ID; a yes that goes on to give the letter answers both of its
-    questions."""
     navigator = await start_navigator(**CIGNA)
     await replay(navigator, TO_CIGNA_READBACK)
 
@@ -166,7 +131,6 @@ async def test_cigna_no_match_after_keyed_digits_gets_the_whole_id(
 async def test_cigna_readback_with_the_letter_is_confirmed(
     session, start_navigator
 ) -> None:
-    """The whole ID read back is the ID: a plain yes, nothing re-entered."""
     navigator = await start_navigator(**CIGNA)
     await replay(navigator, TO_CIGNA_READBACK)
 
@@ -183,12 +147,8 @@ async def test_cigna_readback_with_the_letter_is_confirmed(
     )
 
 
-# Anthem, after BlueCard's transfer ---------------------------------------
-
 ANTHEM = {
     "member_name": "Priya Holloway",
-    # A letter inside the ID as well as the prefix, as on the call. Keyed, the
-    # digits on both sides of it went in.
     "member_id": "CQP730W18265",
     "member_date_of_birth": "2015-02-11",
     "service_type": "physical_therapy",
@@ -199,8 +159,6 @@ ANTHEM_NOT_FOUND = "We couldn't find that member on file. Can you repeat the mem
 async def test_anthem_not_found_after_keyed_digits_gets_the_whole_id(
     session, start_navigator
 ) -> None:
-    """Keyed again, the same digits find nothing again; the letters are what was
-    missing, the one inside the ID included."""
     navigator = await start_navigator(**ANTHEM)
     await replay(
         navigator,
@@ -253,8 +211,6 @@ async def test_anthem_not_found_after_keyed_digits_gets_the_whole_id(
     )
 
 
-# A Blue plan after BlueCard's transfer ------------------------------------
-
 BLUE_PLAN = {
     "member_name": "Owen Castellanos",
     "member_id": "QKT604W18375",
@@ -289,7 +245,6 @@ async def test_member_id_including_letters_is_said(session, start_navigator) -> 
 
 
 async def test_numbers_after_the_letters_are_keyed(session, start_navigator) -> None:
-    """A line that asks for the digits alone gets them on the keypad, as before."""
     patient = {**BLUE_PLAN, "member_id": "JRM482105937"}
     navigator = await start_navigator(**patient)
     await replay(navigator, TO_BLUE_PLAN_MEMBER_QUESTION)
@@ -305,11 +260,8 @@ async def test_numbers_after_the_letters_are_keyed(session, start_navigator) -> 
     assert keyed(result) == "482105937", f"keyed {presses(result)}"
 
 
-# Horizon BCBS of New Jersey -----------------------------------------------
-
 HORIZON = {
     "member_name": "Lena Whitcombe",
-    # Letters, a digit, letters, then the digits the line wants.
     "member_id": "QXV3HZN58104726",
     "member_date_of_birth": "2018-04-09",
     "service_type": "mental_health",
@@ -355,9 +307,6 @@ HORIZON_MEMBER_QUESTION = (
 async def test_horizon_numbers_after_the_letters_skip_the_digit_between_them(
     session, start_navigator
 ) -> None:
-    """The turn the calls were lost on. The digit between the two groups of
-    letters comes before the last letter, so it is not one of the numbers
-    after the letters."""
     navigator = await start_navigator(**HORIZON)
     await replay(navigator, TO_HORIZON_MEMBER_QUESTION)
 
@@ -368,14 +317,9 @@ async def test_horizon_numbers_after_the_letters_skip_the_digit_between_them(
     assert keyed(result) == HORIZON_DIGITS, f"keyed {presses(result)}"
 
 
-# Lines that take the digits ----------------------------------------------
-
-
 async def test_digits_readback_on_a_line_that_asked_for_them_is_confirmed(
     session, start_navigator
 ) -> None:
-    """BCBS Michigan asked for the numeric portion and read it back: right as it
-    is, so a yes, not the letters it did not ask for."""
     readback = "That's seven one two four zero eight three five six. Is that right?"
     navigator = await start_navigator(**BCBSM_PATIENT)
     await replay(navigator, BCBSM_CALL[: BCBSM_CALL.index(("user", readback))])
@@ -390,9 +334,6 @@ async def test_digits_readback_on_a_line_that_asked_for_them_is_confirmed(
 async def test_numeric_member_id_not_found_gets_no_letters(
     session, start_navigator
 ) -> None:
-    """An ID with no letters lost nothing on the keypad, so the letters rule does
-    not apply: the same digits go in again, with nothing added. Keyed or said is
-    left open; main said them 3 of 4 times here before this rule existed."""
     member_id = UHC_PATIENT["member_id"]
     navigator = await start_navigator(
         **UHC_PATIENT, ivr_instructions=UHC_IVR_INSTRUCTIONS

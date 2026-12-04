@@ -1,5 +1,3 @@
-"""The nightly pass-rate report: JUnit files in, Markdown and an exit code out."""
-
 from pathlib import Path
 
 from pass_rates import main, render, tally
@@ -56,7 +54,6 @@ def test_exit_code_follows_threshold(tmp_path: Path, capsys) -> None:
 
 
 def test_no_tests_at_all_is_a_failure(tmp_path: Path) -> None:
-    # An empty selection (marker or config drift) must not read as a clean night.
     run = junit(tmp_path / "1.xml", {})
     table, below = render(tally([run]), minimum=0)
     assert below
@@ -64,9 +61,6 @@ def test_no_tests_at_all_is_a_failure(tmp_path: Path) -> None:
 
 
 def test_failure_without_a_message_still_counts(tmp_path: Path) -> None:
-    # pytest writes <error> without a useful message for some setup failures,
-    # and a run cut off by the job timeout can leave one empty; the report must
-    # still render rather than die on the first such row.
     run = junit(tmp_path / "1.xml", {"a": "fail-silent", "b": "error"})
     t = tally([run])
     assert (t["t::a"].failed, t["t::b"].failed) == (1, 1)

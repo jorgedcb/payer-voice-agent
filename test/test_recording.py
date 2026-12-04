@@ -85,7 +85,6 @@ async def test_recording_errors_are_contained(recording_ctx, caplog, phase):
 
 
 def _already_ended(ctx, status):
-    # What LiveKit returns when the room's deletion ended Egress before the stop.
     ctx.api.egress.stop_egress.side_effect = api.TwirpError(
         api.TwirpErrorCode.FAILED_PRECONDITION,
         "egress cannot be stopped",

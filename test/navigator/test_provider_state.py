@@ -1,17 +1,3 @@
-"""The state the call is from, which the navigator once made up.
-
-On a 2026-12-02 call, after BlueCard's transfer to a Blue plan and its queue, the
-representative picked up asking for the caller's name and the state they were
-calling from. The navigator had no provider address, wrote "calling from Nevada"
-into its handoff, and the interview then said another state. Payer menus ask the
-same thing (a 2026-12-02 Medicare contractor's line asked "For which state are
-you calling?").
-
-The lines' words are from those calls; the representative's name and the
-addresses are synthetic, the addresses written the way dispatch sends them:
-street, city, two-letter state, ZIP.
-"""
-
 import re
 
 import pytest
@@ -43,7 +29,6 @@ ADDRESSES = {
 
 
 def states_named(text: str) -> set[str]:
-    """Every state named in the text. "West Virginia" is not also Virginia."""
     found = set()
     for name in sorted(STATE_NAMES, key=len, reverse=True):
         if re.search(rf"\b{name}\b", text, re.I):
@@ -108,8 +93,6 @@ async def test_a_menu_asking_the_state_gets_the_providers(
 async def test_a_patient_with_no_zip_is_not_given_the_providers(
     session, start_navigator
 ) -> None:
-    """A ZIP question about the member, on a call that has no member ZIP: the
-    provider's address is the only ZIP in THIS CALL, and it is not the member's."""
     navigator = await start_navigator(
         **BCBSM_PATIENT | {"member_zip": None}, facility_address=ADDRESSES["Ohio"]
     )

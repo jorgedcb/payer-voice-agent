@@ -1,5 +1,3 @@
-"""Ask LiveKit Egress to save room audio directly to S3."""
-
 import asyncio
 import logging
 from os import getenv
@@ -26,7 +24,6 @@ async def start_recording(ctx: JobContext) -> None:
         return
 
     try:
-        # Do not retry an ambiguous start timeout: it could create two recorders.
         async with asyncio.timeout(15):
             info = await ctx.api.egress.start_room_composite_egress(
                 api.RoomCompositeEgressRequest(
@@ -66,9 +63,6 @@ async def start_recording(ctx: JobContext) -> None:
             if exc.code != api.TwirpErrorCode.FAILED_PRECONDITION:
                 logger.error("Audio recording stop request failed: %s", exc.code)
                 return
-            # Deleting the room ends Egress on its own, so on most calls the recording
-            # has finished before this runs. Only an ending that lost audio is an error.
-            # The backend tracks audio readiness from storage events either way.
             await _check_ended_recording(ctx, info.egress_id)
         except Exception:
             logger.error("Audio recording stop request failed")

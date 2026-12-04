@@ -1,5 +1,3 @@
-"""Clinical tracing configuration and per-call span attribution."""
-
 import base64
 import logging
 from os import getenv
@@ -13,14 +11,8 @@ from opentelemetry.sdk.trace.sampling import ALWAYS_ON
 logger = logging.getLogger(__name__)
 
 
+# External: Inside a job, LiveKit's metadata span processor ignores set_tracer_provider's caller metadata.
 class _SessionIdSpanProcessor(SpanProcessor):
-    """Stamp ``langfuse.session.id`` on every span so Langfuse groups the call by it.
-
-    ``set_tracer_provider(metadata=...)`` cannot do this: inside a job LiveKit's own
-    metadata processor stamps its job attributes and returns without applying the
-    caller's metadata. This processor preserves lookup by the call's ``vc-`` id.
-    """
-
     def __init__(self, session_id: str) -> None:
         self._session_id = session_id
 
@@ -31,18 +23,6 @@ class _SessionIdSpanProcessor(SpanProcessor):
 
 
 def setup_langfuse(session_id: str) -> TracerProvider | None:
-    """Route this session's OpenTelemetry spans to Langfuse.
-
-    ``session_id`` (the room name) becomes the Langfuse session for every span, so
-    a call can be found by its ``vc-`` id. Returns None when the keys aren't
-    configured, so tracing stays inert until the secrets exist.
-
-    Note what these spans carry: lk.pii.instructions is the fully rendered prompt
-    (member name, DOB, member ID, NPI) and lk.pii.user_transcript is everything
-    the representative said. LiveKit's PII redaction covers its own storage, not
-    traces exported from here. Only the approved HIPAA destination is accepted;
-    the operator must keep its BAA in force before enabling the keys.
-    """
     public_key = getenv("LANGFUSE_PUBLIC_KEY")
     secret_key = getenv("LANGFUSE_SECRET_KEY")
     base_url = getenv("LANGFUSE_BASE_URL")
@@ -60,18 +40,12 @@ def setup_langfuse(session_id: str) -> TracerProvider | None:
     from opentelemetry.sdk.trace.export import BatchSpanProcessor
 
     auth = base64.b64encode(f"{public_key}:{secret_key}".encode()).decode()
-    # Explicit arguments prevent ambient OTEL trace settings from redirecting PHI.
     exporter = OTLPSpanExporter(
         endpoint="https://hipaa.cloud.langfuse.com/api/public/otel/v1/traces",
         headers={"Authorization": f"Basic {auth}", "x-langfuse-ingestion-version": "4"},
     )
     if not session_id:
         logger.warning("Tracing session id is empty; spans will not group by call")
-    # Explicit sampler and resource for the same reason as the exporter: ambient
-    # OTEL_TRACES_SAMPLER / OTEL_RESOURCE_ATTRIBUTES must not silently drop or
-    # relabel clinical spans. Resource() -- not Resource.create() -- reads no env.
-    # Read after the entrypoint has loaded this deployment's configuration.
-    # Ignore OTEL_SERVICE_NAME so ambient settings cannot relabel clinical spans.
     service_name = (
         getenv("TRACING_SERVICE_NAME", "voice-agent").strip() or "voice-agent"
     )
@@ -81,9 +55,6 @@ def setup_langfuse(session_id: str) -> TracerProvider | None:
     if session_id:
         provider.add_span_processor(_SessionIdSpanProcessor(session_id))
     provider.add_span_processor(BatchSpanProcessor(exporter))
-    # Any non-empty metadata makes LiveKit install its own processor, which stamps
-    # room_id, job_id and agent name on every span inside a job. Outside a job it
-    # stamps this dict instead, so the session id is the right fallback content.
     set_tracer_provider(provider, metadata={"langfuse.session.id": session_id})
     logger.info("Clinical tracing enabled at approved destination")
     return provider

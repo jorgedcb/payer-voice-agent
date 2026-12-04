@@ -1,5 +1,3 @@
-"""The backend wire payload must reach the agents without changing its meaning."""
-
 import json
 from pathlib import Path
 
@@ -70,7 +68,6 @@ def test_the_contracts_network_is_checked_against_and_answered_from(scope):
     )
     assert "give the NPI and tax ID" in rendered
     assert "say your records show the provider is in network with them" in rendered
-    # Only a clinic that collects one network has another to start collecting.
     assert ("this call collects both networks" in rendered) is (
         scope == "provider_network"
     )
@@ -145,8 +142,6 @@ def test_member_zip_reaches_the_navigator_only_when_sent():
 
 
 def test_the_provider_address_reaches_the_navigator():
-    """A representative or menu that asks the state the call is from gets it
-    from here; without it, the navigator once named a state it made up."""
     rendered = prompts.instructions("navigator", prepare(payload()))
     assert "Provider address: 123 Sample Street, Austin, Texas, 78701 (" in rendered
 
@@ -171,8 +166,6 @@ def test_member_zip_must_be_five_digits(zip_code):
 
 
 def test_missing_diagnosis_is_a_fact_not_a_sentence_to_recite():
-    # "The verification concerns general benefits." was recited word for word on
-    # a live call and the representative asked whether they were talking to a human.
     spec = prepare(payload(dx_code=""))
     rendered = prompts.instructions("verification", spec)
     assert "The verification concerns general benefits." not in rendered
@@ -263,7 +256,6 @@ def test_visit_limit_followup_is_derived_from_call_facts(
         ("speech_therapy", "R48.8", "rehabilitative"),
         ("physical_therapy", "M54.5", "rehabilitative"),
         ("speech_therapy", "", "rehabilitative"),
-        # Not settled by the call: the agent says it doesn't have that detail.
         ("physical_therapy", "F84.0", None),
         ("physical_therapy", "F82", None),
         ("speech_therapy", "F81.0", None),
@@ -345,8 +337,6 @@ def test_the_diagnosis_code_is_kept_as_icd_10_writes_it():
     ],
 )
 def test_both_agents_know_the_provider_bills_professionally(service_type, label):
-    """Payers ask whether a call is for professional or facility billing; the
-    answer for every clinic is professional, on the CMS-1500."""
     spec = prepare(payload(service_type=service_type))
     nav = prompts.instructions("navigator", spec)
     interview = prompts.instructions("verification", spec)

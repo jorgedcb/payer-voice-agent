@@ -1,17 +1,3 @@
-"""Close the call: the representative's name, then the call reference.
-
-Ending the call runs this task first (see InterviewAgent.end_call) so reference
-collection is enforced before shutdown. It takes the floor,
-gets the representative's name and the reference, reads the reference back,
-and returns only once the representative confirms it or explicitly says none
-can be provided.
-
-Shape follows the SDK's prebuilt tasks (livekit.agents.beta.workflows): the
-confirm tool exists only after a value was recorded, so the read-back cannot be
-skipped in the same turn. Its script is prompts/call_reference.md, rendered
-like the other prompts and validated before dialing.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -43,8 +29,6 @@ logger = logging.getLogger(__name__)
 
 PROMPT = "call_reference"
 
-# A reference written with a date in it belongs to reference_with_todays_date,
-# which adds the date itself.
 _WRITTEN_DATE = re.compile(r"\d{1,2}/\d{1,2}/\d{2,4}")
 
 
@@ -53,9 +37,6 @@ def _single_letter(word: str) -> bool:
 
 
 def _said_initial(heard: str, first_name: str, initial: str) -> bool:
-    """Whether the line's words give this initial: as a letter on its own ("S",
-    "S."), its phonetic word ("sierra"), or a last name starting with it after
-    the first name ("Megan Smith"). An apostrophe's "s" is not a letter said."""
     letter = re.escape(initial)
     word = NATO_ALPHABET.get(initial.lower())
     return bool(
@@ -68,13 +49,10 @@ def _said_initial(heard: str, first_name: str, initial: str) -> bool:
 @dataclass
 class CallReferenceResult:
     reference: str | None
-    """The reference as confirmed, or None when the representative said none can be provided."""
 
     unavailable_statement: str | None = None
-    """The representative's words when no reference can be provided."""
 
     representative_name: str | None = None
-    """The name as the representative gave it: "Jamie R", or "Jamie" without an initial."""
 
 
 class CallReferenceTask(AgentTask[CallReferenceResult]):
@@ -91,9 +69,6 @@ class CallReferenceTask(AgentTask[CallReferenceResult]):
         )
         self._call_date = call_date
         self._current: str | None = None
-        # Set while the reference is something followed by a date: the date, and
-        # the code before it (None when it is the representative's name, so the
-        # reference follows the name).
         self._reference_date: date | None = None
         self._dated_code: str | None = None
         self._first_name: str | None = None
@@ -121,7 +96,6 @@ class CallReferenceTask(AgentTask[CallReferenceResult]):
         return " ".join(filter(None, (self._first_name, self._initial)))
 
     def _heard(self) -> str:
-        """Everything the line has said in this conversation."""
         return "\n".join(
             item.text_content or ""
             for item in self.chat_ctx.items
@@ -154,8 +128,6 @@ class CallReferenceTask(AgentTask[CallReferenceResult]):
                 "not give one."
             )
         name = " ".join(words)
-        # The model has filled a missing initial with its own (a real call): an
-        # initial counts only when the line's words give it.
         if initial and not _said_initial(self._heard(), name, initial):
             raise ToolError(
                 f"The representative has not said {initial} as their last initial. "
@@ -166,7 +138,6 @@ class CallReferenceTask(AgentTask[CallReferenceResult]):
             self._initial = initial
         logger.info("Representative name recorded")
         if self._reference_date is not None and self._dated_code is None:
-            # A spelling correction or a late initial changes the reference too.
             written, spoken = self._name_lead(name)
             if f"{written} {date_digits(self._reference_date)}" == self._current:
                 return "Recorded. The reference is unchanged."
@@ -174,7 +145,6 @@ class CallReferenceTask(AgentTask[CallReferenceResult]):
             return f"Recorded. The reference changed with the name. {read_back}"
         if self._initial or self._initial_asked:
             return "Recorded. Now the call reference, if you do not have it yet."
-        # A first name alone is a complete record; the initial is asked for once.
         self._initial_asked = True
         return (
             "Recorded. If you have not asked for their last initial, ask for it once, "
@@ -207,8 +177,6 @@ class CallReferenceTask(AgentTask[CallReferenceResult]):
             )
         self._reference_date = self._dated_code = None
         await self._record(reference)
-        # Supply code spelling directly so the voice gets digit words and NATO
-        # letters.
         return (
             "Recorded. Say this to the representative word for word, keeping every "
             f"'as in' phrase: \"The reference I have is {speak_code(reference)}. Is that "
@@ -235,8 +203,6 @@ class CallReferenceTask(AgentTask[CallReferenceResult]):
                 day = datetime.strptime(other_date.strip(), "%m/%d/%Y").date()
             except ValueError:
                 raise ToolError("other_date is written as MM/DD/YYYY.") from None
-            # A representative's date differs from the dial date only across a
-            # time zone or midnight; anything further is not one they said.
             if abs((day - self._call_date).days) > 1:
                 raise ToolError(
                     f"Today is {date_digits(self._call_date)}. Leave other_date out "
@@ -261,17 +227,12 @@ class CallReferenceTask(AgentTask[CallReferenceResult]):
         return f"Recorded. {await self._record_dated(day, written, spoken)}"
 
     def _name_lead(self, first_name: str) -> tuple[str, str]:
-        """The representative's name as written in a reference and as read back."""
         if not self._initial:
             return first_name, f"your name, {first_name},"
-        # The initial in NATO words: a bare letter is voiced as a word ("A") or
-        # confused with its neighbours on a phone line ("B", "D", "P").
         spoken = nato_spell(self._initial) or self._initial
         return f"{first_name} {self._initial}", f"your name, {first_name}, {spoken},"
 
     async def _record_dated(self, day: date, written: str, spoken: str) -> str:
-        """Record a name or code followed by a date, written the way payers log it
-        ("Jamie R 09/12/2026"), and return its read-back."""
         await self._record(f"{written} {date_digits(day)}")
         on = "today's date" if day == self._call_date else "the date"
         return (
@@ -282,8 +243,6 @@ class CallReferenceTask(AgentTask[CallReferenceResult]):
 
     async def _record(self, reference: str) -> None:
         self._current = reference
-        # The confirm tool appears only now, so a confirmation cannot be claimed in
-        # the same turn the value was heard: the read-back has to happen first.
         confirm = self._build_confirm_tool(reference)
         await self.update_tools(
             [t for t in self.tools if t.id != confirm.id] + [confirm]
@@ -300,10 +259,6 @@ class CallReferenceTask(AgentTask[CallReferenceResult]):
                     "and ask the representative to confirm it."
                 )
             if self._first_name is None and not self._name_asked_at_confirm:
-                # The model sometimes answers in text without recording the name
-                # it was just given; the completion gate sends it back for it.
-                # Once only: a representative who declines to give a name must
-                # not hold the call open, so the second confirm goes through.
                 self._name_asked_at_confirm = True
                 return (
                     "Not confirmed yet: record the representative's name as they gave it "

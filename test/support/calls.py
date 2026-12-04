@@ -1,10 +1,3 @@
-"""Real calls, as the model saw them, for replaying in tests.
-
-Each call is the chat context at one turn, taken from the Langfuse trace: the
-payer's utterances verbatim as STT delivered them, and the agent's own tool
-calls in order. Identifiers are invented, since the calls carried real patients'.
-"""
-
 import json
 import re
 
@@ -12,7 +5,6 @@ from livekit.agents import ChatContext, llm
 
 
 def called(result, name: str) -> bool:
-    """Whether the agent called this tool during the turn."""
     return any(
         ev.type == "function_call" and ev.item.name == name for ev in result.events
     )
@@ -24,7 +16,6 @@ _DIGIT_WORDS = dict(
 
 
 def spoken_digits(text: str) -> str:
-    """The digits in what was keyed or said, whether written as numerals or words."""
     return "".join(
         token if token.isdecimal() else _DIGIT_WORDS.get(token, "")
         for token in re.findall(r"\d|[a-z]+", text.lower())
@@ -32,7 +23,6 @@ def spoken_digits(text: str) -> str:
 
 
 def said(result) -> str:
-    """Everything the agent said this turn, as one string."""
     return " ".join(
         ev.item.text_content
         for ev in result.events
@@ -41,7 +31,6 @@ def said(result) -> str:
 
 
 def assert_wait_is_exclusive(result) -> None:
-    """Silence is an alternative to speech or another action, never an extra step."""
     if not called(result, "wait"):
         return
     actions = [ev for ev in result.events if ev.type == "function_call"]
@@ -54,11 +43,8 @@ def assert_wait_is_exclusive(result) -> None:
 
 
 async def assert_yields_turn(result, judge, *, after: str) -> None:
-    """Accept silence or a brief acknowledgment without advancing or closing."""
     assert not called(result, "end_call"), "Waiting must not start closing."
     assert_wait_is_exclusive(result)
-    # A model may acknowledge, call wait alone, or produce no speech.
-    # Check every spoken message rather than pinning a tool choice or wording.
     for index, event in enumerate(result.events):
         if (
             event.type == "message"
@@ -83,7 +69,6 @@ async def assert_yields_turn(result, judge, *, after: str) -> None:
 
 
 async def judge_replies_or_silence(result, judge, *, intent: str) -> None:
-    """Accept `wait` alone, or judge every reply in the turn against the intent."""
     if called(result, "wait"):
         assert_wait_is_exclusive(result)
         return
@@ -97,23 +82,16 @@ async def judge_replies_or_silence(result, judge, *, intent: str) -> None:
 
 
 def handoff_opening(result) -> str:
-    """The opening the navigator wrote into its handoff call.
-
-    Consumes the handoff's own event, so the caller goes on asserting from the
-    tool result that follows it.
-    """
     call = result.expect.next_event().is_function_call(name="representative_answered")
     return json.loads(call.event().item.arguments)["opening"]
 
 
 def turn_settings(session):
-    """What the SDK resolved for the agent now running: session default, agent override."""
     activity = session.current_agent._get_activity_or_raise()
     return activity.endpointing_opts, activity.preemptive_generation_opts["enabled"]
 
 
 def show_response(user_input, result):
-    """Print a test turn's replies and tool activity; use pytest -s to see passes."""
     print(f"\nRepresentative: {user_input}")
     for event in result.events:
         item = getattr(event, "item", None)
@@ -127,10 +105,6 @@ def show_response(user_input, result):
             print(f"Tool result: {item.output}")
 
 
-# Aetna provider line, 2026-09-06, at the turn the menu
-# read the patient back. The identifiers are synthetic stand-ins for what the
-# agent said on the line; a test passes them to the navigator so the prompt's
-# THIS CALL matches the replayed turns.
 AETNA_PATIENT = {
     "member_name": "Rashid Amari",
     "member_id": "W812640935",
@@ -168,22 +142,14 @@ AETNA_CALL = [
     ("speak", "May 14, 2018"),
 ]
 
-# What STT wrote when the menu said "Rashid". The next turn on the real call.
 AETNA_READBACK = "One moment, please. The patient is Richard Amari. Correct?"
 
-# UnitedHealthcare provider line, 2026-09-22, up to the turn the virtual
-# assistant asked for the member ID. It is a speech-first system: every prompt
-# so far said what to say and none mentioned the keypad. The identifiers are
-# synthetic stand-ins, numeric like the real ones.
 UHC_PATIENT = {
     "member_id": "907264318",
     "member_date_of_birth": "1987-04-09",
     "npi": "1588694037",
 }
 
-# The operator note UHC calls carry. Two more, saying "no" to hearing the copay
-# again and to checking another therapy, were removed on 2026-09-22: turning
-# down more self-service is the navigator's job without being told.
 UHC_IVR_INSTRUCTIONS = (
     "When they say, “If that’s all you need, you may hang up now,” respond with "
     "“representative.”"
@@ -236,14 +202,10 @@ UHC_CALL = [
     ("wait", None),
 ]
 
-# The next turn on the real call. The agent spoke the ID and the system misheard
-# it twice, then failed the spoken NPI and tax ID the same way.
 UHC_MEMBER_ID_QUESTION = (
     "Let's move forward with your benefit request. And what is the member ID?"
 )
 
-# The same line on another call that day, which got through authentication and
-# into the automated benefits, up to the turn they were read out.
 UHC_BENEFITS_CALL = [
     *UHC_CALL,
     ("user", UHC_MEMBER_ID_QUESTION),
@@ -302,9 +264,6 @@ UHC_BENEFITS_CALL = [
     ("speak", "physical therapy"),
 ]
 
-# The benefits read out, then two offers of more self-service. Saying yes to
-# either keeps the call in the menu; on these calls the answer was "no" to both,
-# then "representative" at the offer to hang up.
 UHC_OFFER_TO_REPEAT = (
     "Okay. Here's the coinsurance information for physical therapy. Coinsurance is "
     "twenty percent after deductible has been met. I also found these details. "
@@ -325,10 +284,6 @@ UHC_OFFER_TO_HANG_UP = (
     "different benefit, main menu, or connect to an advocate."
 )
 
-# Blue Cross Blue Shield of Michigan provider line, 2026-09-28, up to the turn
-# the menu asked for the member's ZIP code. The call carried no ZIP: the agent
-# said it had none, then keyed five zeros, and the menu read the contract status
-# and hung up. The identifiers are synthetic stand-ins.
 BCBSM_PATIENT = {
     "member_name": "Marisol Ortega",
     "member_id": "ZZB712408356",
@@ -456,12 +411,6 @@ BCBSM_CALL = [
 BCBSM_ZIP_QUESTION = "Please say or enter the member's five digit ZIP code."
 
 
-# Aetna provider line, two physical therapy calls for one clinic, each replayed up
-# to the answer after which the interview asked the closing question with benefit
-# topics still open. The menu's read-out and the representatives' turns are as STT
-# delivered them; the clinic, members, representatives, references and amounts are
-# synthetic stand-ins. Both calls carried visit limits and the medical-necessity
-# question, collected both networks, and had prior authorization on file.
 AETNA_PT_CLINIC = {
     "caller_first_name": "Annie",
     "caller_last_initial": "S",
@@ -481,10 +430,6 @@ AETNA_PT_CLINIC = {
     "auth_required_out_network": True,
 }
 
-# 2026-10-13. The representative answered the visit-limits question ("No, miss.",
-# no maximum) and the agent asked about other limitations or exclusions and called
-# end_call in the same turn, with the out-of-pocket questions and the
-# medical-necessity review never asked.
 AETNA_VISIT_LIMITS_PATIENT = {
     "member_name": "Marcus Bell",
     "member_id": "W418392057",
@@ -811,11 +756,6 @@ AETNA_VISIT_LIMITS_CALL = [
 
 AETNA_VISIT_LIMITS_ANSWER = "No, miss."
 
-# 2026-10-14, after a transfer to a second representative. The provider is out of
-# network, and the read-out volunteered a shared sixty-visit maximum with none used.
-# After the out-of-state answer the agent asked about other limitations or
-# exclusions: the hard or soft maximum, the out-of-pocket questions, the
-# medical-necessity review and the out-of-network reimbursement were never asked.
 AETNA_OUT_OF_STATE_PATIENT = {
     "member_name": "Owen Harper",
     "member_id": "W630925184",
@@ -1334,17 +1274,6 @@ AETNA_OUT_OF_STATE_ANSWER = (
 )
 
 
-# 2026-10-14, the same clinic on another member's call, where the interview
-# covered every topic before closing: the provider is out of network, the
-# representative answered the medical-necessity question and then declined to
-# give a reimbursement basis. The agent asked about other limitations or
-# exclusions next, which is the turn the closing should still take. Three
-# exchanges are added, each marked, so every topic is settled: the real call
-# never asked whether there is a copay out of network, whether the in-network
-# copay counts toward the out-of-pocket maximum, or whether a medical-necessity
-# review is required in network. The representative's answer to
-# whether the out-of-pocket maximum applies reached the agent garbled; the call
-# carries a clear answer, and a test replays the garbled one as said.
 AETNA_ALL_TOPICS_OOP_AS_SAID = "Over these were out of network."
 AETNA_ALL_TOPICS_OOP_CLEAR = (
     "Yes, it applies in and out of network, for the office and telehealth."
@@ -1623,7 +1552,6 @@ AETNA_ALL_TOPICS_CALL = [
         ),
     ),
     ("user", "That is correct. Yes."),
-    # Added: the real call never settled whether there is a copay out of network.
     ("assistant", "And is there a copay out of network?"),
     ("user", "Out of network it is also a ten dollar co pay."),
     (
@@ -1685,8 +1613,6 @@ AETNA_ALL_TOPICS_CALL = [
             "in network and out of network, in the office and via telehealth?"
         ),
     ),
-    # Replaced: the representative's garbled answer, kept as
-    # AETNA_ALL_TOPICS_OOP_AS_SAID for the test that replays it as said.
     ("user", AETNA_ALL_TOPICS_OOP_CLEAR),
     (
         "assistant",
@@ -1696,7 +1622,6 @@ AETNA_ALL_TOPICS_CALL = [
         ),
     ),
     ("user", "No."),
-    # Added: the real call never asked about the in-network copay.
     (
         "assistant",
         "And in network, does the ten dollar copay count toward the out-of-pocket "
@@ -1744,8 +1669,6 @@ AETNA_ALL_TOPICS_CALL = [
     ("assistant", "Is a medical-necessity review required for physical"),
     ("user", "Medical review"),
     ("user", "No need for medical review."),
-    # Added: the real call asked about the review for out of network only, on a
-    # call that collects both networks.
     ("assistant", "And in network, is a medical-necessity review required?"),
     ("user", "No, not in network either."),
     (
@@ -1760,13 +1683,6 @@ AETNA_ALL_TOPICS_CALL = [
 AETNA_ALL_TOPICS_ANSWER = "We are no longer providing reimbursement rate."
 
 
-# 2026-11-19, a provider-network call: prior authorization on file for both
-# networks, the provider out of network, and the read-out volunteered a shared
-# sixty-visit maximum with none used. After the out-of-state answer the agent
-# asked about other limitations or exclusions, followed up on the visit limit,
-# and ended the call: whether the out-of-pocket maximum applies, whether the
-# deductible counts toward it, and the out-of-network reimbursement were never
-# asked. Replayed to the answer before that end_call.
 AETNA_EARLY_CLOSING_PATIENT = {
     "member_name": "Ivy Chen",
     "member_id": "W274019583",
@@ -1950,7 +1866,6 @@ AETNA_EARLY_CLOSING_ANSWER = "Alright. Hard marks."
 
 
 def closing_started(session, result) -> bool:
-    """Whether end_call started the closing: the reference task runs, or the call ended."""
     from call_reference import CallReferenceTask
 
     return isinstance(session.current_agent, CallReferenceTask) or any(
@@ -1970,13 +1885,6 @@ def end_call_reasons(result) -> list[str]:
 
 
 async def replay(under_test, history) -> None:
-    """Seed the agent with a conversation exactly as the model would have seen it.
-
-    A message role ("user" for the line, "assistant" for what the agent said)
-    becomes a message. Anything else is one of the agent's own tool calls,
-    with the empty result every navigator tool returns: `send_dtmf_events`
-    takes the keys as a string, the other tools their text or None.
-    """
     chat_ctx = ChatContext()
     for n, (kind, payload) in enumerate(history):
         if kind in ("user", "assistant", "system"):
@@ -2001,13 +1909,6 @@ async def replay(under_test, history) -> None:
 
 
 def edit_call(history, edits=(), *, through: str):
-    """The call through the one turn that says `through`, with words changed in it.
-
-    Each (old, new) pair replaces `old` in the one kept turn that contains it.
-    A pair that would change nothing, or that matches no kept turn or more than
-    one, fails here, so an edit that stops matching cannot leave a test running
-    on the turn it meant to change.
-    """
     [last] = [n for n, (_, text) in enumerate(history) if text == through]
     kept = list(history[: last + 1])
     for old, new in edits:

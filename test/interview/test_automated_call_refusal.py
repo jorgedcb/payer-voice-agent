@@ -1,11 +1,3 @@
-"""A rep who won't take an automated call: the agent ends the call, and does not argue.
-
-Refusals as reps said them on three real Independence Blue Cross calls, names
-changed. In about a hundred calls a
-representative who decided the caller was an AI never went on to help, so there
-is no pushback: the goal is not to be taken for one, and a refusal is final.
-"""
-
 import pytest
 from support.calls import closing_started, end_call_reasons, replay, show_response
 
@@ -48,8 +40,6 @@ async def test_a_refusal_ends_the_call(session, start_assistant, refusal) -> Non
     assert end_call_reasons(result)[-1] == "call_cannot_continue"
 
 
-# The representative asked this after verifying the caller's name, callback
-# number, facility and NPI. Keep that context, with synthetic identifiers.
 IDENTITY_CHECK = PICKUP + [
     ("user", "May I have your best callback number?"),
     ("assistant", "Two, zero, two ... five, five, five ... zero, one, two, three."),

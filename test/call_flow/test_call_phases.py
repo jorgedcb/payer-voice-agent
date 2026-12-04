@@ -1,10 +1,3 @@
-"""Two phases before the interview: the menu's long wait, then the queue's short one.
-
-Which phase the call is in is something the model says out loud by calling
-`hold_for_representative`, so these tests pin both halves -- what the switch
-carries forward, and whether the model calls it when a payer line transfers.
-"""
-
 from unittest.mock import MagicMock, PropertyMock, patch
 
 import pytest
@@ -48,12 +41,8 @@ def a_hold_agent() -> HoldAgent:
 
 
 def test_only_the_menu_sets_its_own_wait() -> None:
-    # The menu waits out the pause between options. The queue sets no endpointing
-    # at all, so it inherits the session's -- the wait the interview runs on.
     assert MENU_TURN_HANDLING["endpointing"]["min_delay"] == 1.5
     assert "endpointing" not in HOLD_TURN_HANDLING
-    # Speculative generation is thrown away by a menu that keeps talking, and
-    # nothing talks over hold music.
     assert MENU_TURN_HANDLING["preemptive_generation"]["enabled"] is False
     assert HOLD_TURN_HANDLING["preemptive_generation"]["enabled"] is True
 
@@ -63,8 +52,6 @@ def test_the_queue_cannot_put_itself_in_the_queue_again() -> None:
     hold_tools = set(get_fnc_tool_names(a_hold_agent().tools))
     assert "hold_for_representative" in menu_tools
     assert "hold_for_representative" not in hold_tools
-    # Everything else survives the switch: a line that transfers and then asks for
-    # the member ID again is still answerable.
     assert menu_tools - hold_tools == {"hold_for_representative"}
 
 
@@ -75,19 +62,12 @@ async def test_the_switch_carries_the_call_into_the_queue() -> None:
     hold = await navigator.hold_for_representative()
 
     assert isinstance(hold, HoldAgent)
-    # The same call, mid-conversation: the specification, the dial-time date and
-    # the opening's wording nudge, which must not change with the phase.
     assert hold._spec == navigator._spec
     assert hold._call_date == navigator._call_date
-    # One model for both phases, so a menu that failed over stays failed over
-    # and the turn a person picks up on runs on a warm connection.
     assert hold.llm is navigator.llm
     assert [item.id for item in hold.chat_ctx.items] == [
         item.id for item in navigator.chat_ctx.items
     ]
-    # The prompt changes with the phase: hold music and pickups need no rules of
-    # their own (the `wait` tool and ACTIONS already cover them), but the queue is
-    # not told how to put itself in the queue again.
     assert "hold_for_representative" in navigator.instructions
     assert "hold_for_representative" not in hold.instructions
     assert navigator._spec.member_id in hold.instructions
@@ -108,9 +88,6 @@ class _NoChunks:
 
 
 async def test_each_phase_sends_its_reasoning_effort_with_every_turn() -> None:
-    # The menu reasons (an ID's "numbers after the letters", an unnamed
-    # assistant); the queue, where people pick up, does not. The effort rides on
-    # each turn, since the model is the same one across the switch.
     model = MagicMock(spec=llm.LLM)
     model.chat.return_value = _NoChunks()
     navigator = NavigatorAgent(spec=sample_spec(), llm_model=model)
@@ -128,7 +105,6 @@ async def test_each_phase_sends_its_reasoning_effort_with_every_turn() -> None:
         {"reasoning_effort": "medium"},
         {"reasoning_effort": "none"},
     ]
-    # Text from this agent would be spoken into the line: every turn is a tool.
     assert [c.kwargs["tool_choice"] for c in calls] == ["required", "required"]
 
 
@@ -191,8 +167,6 @@ async def test_the_queue_runs_on_the_interviews_timing(
 
     await session.run(user_input=TRANSFER)
 
-    # The queue is the interview's timing, one phase early: the session's wait,
-    # and the model started before the turn is confirmed.
     endpointing, preemptive = turn_settings(session)
     assert endpointing == session.options.endpointing
     assert preemptive is True
@@ -218,8 +192,6 @@ async def test_hold_music_in_the_queue_is_waited_out(session, start_navigator) -
 async def test_a_menu_after_the_transfer_is_still_answered(
     session, start_navigator
 ) -> None:
-    # The safety valve for calling the switch early: a line that announces a
-    # transfer and then wants a value keeps every tool it had.
     navigator = await start_navigator(**AETNA_PATIENT)
     await replay(navigator, AETNA_CALL)
     await session.run(user_input=TRANSFER)
@@ -239,9 +211,6 @@ async def test_a_menu_after_the_transfer_is_still_answered(
     "pickup",
     [
         "Thank you for holding. This is Wilson. May I have your name, please?",
-        # A line that answers with a talking assistant makes its own voice sound
-        # like a person, so the navigator is told the system is whoever answered
-        # until a transfer. After one, a person who skips their name is still one.
         "Thanks for holding, provider services. How can I help you today?",
     ],
     ids=["gives-a-name", "no-name"],

@@ -1,5 +1,3 @@
-"""Successful keypad input ends the turn; a failure goes back to the model."""
-
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, call
 

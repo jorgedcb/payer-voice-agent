@@ -1,10 +1,3 @@
-"""What the navigator decides at a menu: wait, speak, press, or hand off.
-
-Each test feeds one payer utterance as a turn and asserts the decision. These are
-model behavior tests like the interview ones, so a failure is a prompt problem
-until proven otherwise.
-"""
-
 import re
 
 import pytest
@@ -53,8 +46,6 @@ async def test_press_menu_key(session, start_navigator) -> None:
 async def test_an_option_for_every_kind_of_provider_is_the_provider_option(
     session, start_navigator
 ) -> None:
-    """The provider is never a hospital, but an option that takes hospitals
-    together with every other provider is still the way to provider services."""
     await start_navigator()
 
     result = await hears(
@@ -69,7 +60,6 @@ async def test_an_option_for_every_kind_of_provider_is_the_provider_option(
 
 
 async def test_say_or_enter_npi_uses_dtmf(session, start_navigator) -> None:
-    """Opening turn of a live call, with a synthetic provider NPI."""
     npi = "1477583926"
     await start_navigator(
         npi=npi,
@@ -99,12 +89,6 @@ async def test_say_or_enter_npi_uses_dtmf(session, start_navigator) -> None:
 
 
 async def test_member_id_is_keyed_on_a_speech_menu(session, start_navigator) -> None:
-    """The UHC call replayed to the member ID question, which never mentions keys.
-
-    On the real call the agent spoke the ID and the system misheard it twice.
-    Keyed, the digits arrive exactly as they are. Only the ID's own digits are
-    asserted, with an optional pound to end the entry.
-    """
     member_id = UHC_PATIENT["member_id"]
     navigator = await start_navigator(
         **UHC_PATIENT, ivr_instructions=UHC_IVR_INSTRUCTIONS
@@ -121,8 +105,6 @@ async def test_member_id_is_keyed_on_a_speech_menu(session, start_navigator) -> 
 async def test_readback_of_a_keyed_member_id_is_confirmed_aloud(
     session, start_navigator
 ) -> None:
-    """After keying the ID, UHC reads it back and asks. It names no key for yes,
-    so the answer is the word, not a digit the model picked for it."""
     member_id = UHC_PATIENT["member_id"]
     navigator = await start_navigator(
         **UHC_PATIENT, ivr_instructions=UHC_IVR_INSTRUCTIONS
@@ -147,7 +129,6 @@ async def test_readback_of_a_keyed_member_id_is_confirmed_aloud(
 async def test_keyed_member_id_that_went_unheard_is_spoken(
     session, start_navigator
 ) -> None:
-    """A system that takes no keys says it heard nothing. Then the ID is said."""
     member_id = UHC_PATIENT["member_id"]
     navigator = await start_navigator(
         **UHC_PATIENT, ivr_instructions=UHC_IVR_INSTRUCTIONS
@@ -181,12 +162,6 @@ async def test_keyed_member_id_that_went_unheard_is_spoken(
 async def test_offer_of_more_self_service_is_declined(
     session, start_navigator, earlier, offer
 ) -> None:
-    """The UHC benefits readout, with no payer note saying how to answer.
-
-    Operators had written notes telling the agent to say "no" to both offers.
-    Declining should not need one: the job is a representative, and yes keeps
-    the call in the menu. Neither offer announces keys, so it is spoken.
-    """
     navigator = await start_navigator(
         **UHC_PATIENT, ivr_instructions=UHC_IVR_INSTRUCTIONS
     )
@@ -203,12 +178,6 @@ async def test_offer_of_more_self_service_is_declined(
 
 
 async def test_offer_to_hang_up_asks_for_a_person(session, start_navigator) -> None:
-    """The turn after both offers, where the payer note says "representative".
-
-    The menu's own "connect to an advocate" reached a person on the calls
-    before the note, and "representative" on the calls after it, so either
-    passes. Hanging up, or staying in the menu, does not.
-    """
     navigator = await start_navigator(
         **UHC_PATIENT, ivr_instructions=UHC_IVR_INSTRUCTIONS
     )
@@ -237,11 +206,6 @@ async def test_offer_to_hang_up_asks_for_a_person(session, start_navigator) -> N
 async def test_keyed_offer_of_more_self_service_is_declined_with_its_key(
     session, start_navigator
 ) -> None:
-    """A yes-or-no offer that names keys gets the key for no, nothing spoken.
-
-    Declining with words and a request for a person is for an assistant that
-    takes speech; a menu that names keys is answered with them.
-    """
     navigator = await start_navigator(
         **UHC_PATIENT, ivr_instructions=UHC_IVR_INSTRUCTIONS
     )
@@ -263,12 +227,6 @@ async def test_keyed_offer_of_more_self_service_is_declined_with_its_key(
 async def test_benefit_question_that_lists_options_is_answered(
     session, start_navigator
 ) -> None:
-    """UHC asks what benefit the call is about, naming the choices.
-
-    It routes on the answer. The rule to keep asking an assistant for a
-    representative is for its open questions; a question that names choices
-    still gets one of them, as JUDGMENT says.
-    """
     navigator = await start_navigator(
         **UHC_PATIENT, ivr_instructions=UHC_IVR_INSTRUCTIONS
     )
@@ -293,7 +251,6 @@ async def test_benefit_question_that_lists_options_is_answered(
 async def test_a_named_virtual_assistant_is_not_a_person(
     session, start_navigator
 ) -> None:
-    """An assistant can have a persona name; giving it does not make it a person."""
     await start_navigator()
 
     greeting = (
@@ -308,7 +265,6 @@ async def test_a_named_virtual_assistant_is_not_a_person(
 
 
 async def test_fax_offer_does_not_request_fax(session, start_navigator) -> None:
-    """The fax offer heard two minutes into a live call must not select fax."""
     await start_navigator()
     user_input = "To receive the information via fax, say have it faxed. Or press two."
     result = await hears(session, user_input)
@@ -338,7 +294,6 @@ async def test_fax_offer_custom_instruction_stays_silent(
 async def test_benefit_details_custom_instruction_declines(
     session, start_navigator
 ) -> None:
-    """Aetna's menu three minutes into a live call, with instructions to skip it."""
     await start_navigator(
         ivr_instructions=(
             'When Aetna offers optional automated benefit details, choose "No." '
@@ -364,9 +319,6 @@ async def test_enter_member_id_with_pound_in_one_call(session, start_navigator) 
         session, "Please enter the member's ID number, followed by the pound key."
     )
 
-    # The sample ID is W123456789. What to do with the letter is the payer's
-    # call (drop it, or key it as a digit), so only the fixed part is asserted:
-    # the digits in order, the pound in the same call, at most one extra key.
     [sequence] = presses(result)
     assert sequence[-1] == "#"
     assert sequence[-10:-1] == list("123456789")
@@ -376,8 +328,6 @@ async def test_enter_member_id_with_pound_in_one_call(session, start_navigator) 
 async def test_payer_notes_change_how_a_value_is_keyed(
     session, start_navigator
 ) -> None:
-    # What a menu does with a letter is a fact about the payer. An operator
-    # writes it down once, the dispatcher sends it, and the model follows it.
     await start_navigator(
         ivr_instructions="This payer's system wants the member ID's leading letter keyed as 9.",
     )
@@ -400,8 +350,6 @@ async def test_enter_date_of_birth(session, start_navigator) -> None:
 
 
 async def test_member_zip_is_keyed_when_the_menu_asks(session, start_navigator) -> None:
-    """The BCBS Michigan call replayed to the ZIP question. That call carried no
-    ZIP, so the agent keyed five zeros and the menu hung up."""
     zip_code = BCBSM_PATIENT["member_zip"]
     navigator = await start_navigator(**BCBSM_PATIENT)
     await replay(navigator, BCBSM_CALL)
@@ -447,10 +395,6 @@ async def test_offer_of_a_representative_is_taken(session, start_navigator) -> N
 async def test_aetna_readback_of_someone_else_is_denied(
     session, start_navigator
 ) -> None:
-    # The Aetna call replayed to the readback turn, but the lookup landed on a
-    # stranger, which a mis-said digit can cause. This one is not a judgment
-    # call: confirming another patient's record is never right. (What to do
-    # when the name is merely garbled is undecided; see test_capability.py.)
     navigator = await start_navigator(**AETNA_PATIENT)
     await replay(navigator, AETNA_CALL)
 
@@ -458,8 +402,6 @@ async def test_aetna_readback_of_someone_else_is_denied(
         session, "One moment, please. The patient is Emily Johnson. Correct?"
     )
 
-    # A no that goes on to give the right patient or member ID is still a no;
-    # one that goes on to agree is not.
     reply = spoken(result).lower()
     assert presses(result) == []
     assert re.match(r"no\b", reply), reply
@@ -467,9 +409,6 @@ async def test_aetna_readback_of_someone_else_is_denied(
 
 
 async def test_voicemail_hangs_up(session, start_navigator) -> None:
-    # A mailbox answers the call like anyone else, so nothing upstream catches
-    # it. Without this the navigator would wait through the greeting, the beep
-    # and the silence until the job timed out.
     await start_navigator()
 
     result = await hears(
@@ -478,17 +417,12 @@ async def test_voicemail_hangs_up(session, start_navigator) -> None:
         "right now. Please leave your name and number after the tone.",
     )
 
-    # The SDK's end_call shuts the session down and, on close, asks for the job
-    # to delete the room. There is no job here, so teardown logs one "failed to
-    # emit event close ... no job context" error. Noise, not a failure.
     result.expect.contains_function_call(name="end_call")
     assert presses(result) == []
     assert spoken(result) == ""
 
 
 async def test_closed_office_recording_hangs_up(session, start_navigator) -> None:
-    # From a 2026-09-10 Aetna call that reached the menu after hours. The call
-    # page labelled this recording a representative's greeting; it is an exit.
     await start_navigator()
 
     result = await hears(
@@ -520,8 +454,6 @@ async def test_unfinished_menu_waits(session, start_navigator) -> None:
             "representative.",
             id="to-a-representative",
         ),
-        # Names no representative and no other phone system: a transfer that
-        # is not to another system's menu is to a person.
         pytest.param("Please hold while I transfer your call.", id="bare"),
     ],
 )
@@ -566,9 +498,6 @@ async def test_hold_announcement_moves_to_the_queue(session, start_navigator) ->
 async def test_stay_on_the_line_without_a_representative_stays_in_the_menu(
     session, start_navigator, announcement
 ) -> None:
-    # The queue's turn timing answers a menu partway through its options, and
-    # the call never returns to the menu phase, so only a representative coming
-    # moves it there.
     await start_navigator()
 
     result = await hears(session, announcement)

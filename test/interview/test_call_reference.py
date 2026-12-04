@@ -1,9 +1,3 @@
-"""The call reference is collected by a task that end_call runs before shutdown.
-
-Offline: the task's tool mechanics and end_call's ordering. The live closing
-scenarios are in test_closing.py.
-"""
-
 from datetime import date
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -20,7 +14,6 @@ CALL_DATE = date(2026, 9, 12)
 
 
 def make_task(*heard: str) -> CallReferenceTask:
-    """The task with what the representative has said so far."""
     chat_ctx = llm.ChatContext()
     for text in heard:
         chat_ctx.add_message(role="user", content=text)
@@ -28,8 +21,6 @@ def make_task(*heard: str) -> CallReferenceTask:
 
 
 def result(task: CallReferenceTask) -> CallReferenceResult:
-    """The completed task's result. `await task` needs a live session, so this
-    reads the SDK's future; keep the one private access here."""
     fut = task._AgentTask__fut  # type: ignore[attr-defined]
     assert fut.done()
     return fut.result()
@@ -52,7 +43,6 @@ async def test_confirm_tool_appears_only_after_a_value_is_recorded() -> None:
 
     assert task.current_reference == "AB73921"
     assert "confirm_call_reference" in tool_names(task)
-    # Spelled for the model to copy: on its own it read "A, B, 7, 3, 9, 2, 1".
     assert (
         "The reference I have is A as in alpha, B as in bravo, seven, three, nine, two, one. Is that correct?"
         in reply
@@ -64,11 +54,8 @@ async def test_name_and_date_reference_is_built_from_the_recorded_name() -> None
     task = make_task("Jamie R.", "The reference is my name and today's date.")
     await task.update_representative_name("Jamie", "R")
     reply = await task.reference_with_todays_date()
-    # The way payers log it: the name as given, the call's date in digits.
     assert task.current_reference == "Jamie R 09/12/2026"
     assert "confirm_call_reference" in tool_names(task)
-    # Read as words, the initial in NATO words: a bare letter is voiced as a
-    # word or confused with its neighbours.
     assert (
         "The reference I have is your name, Jamie, R as in romeo, and today's date, "
         "September 12, 2026. Is that correct?" in reply
@@ -79,7 +66,6 @@ async def test_code_and_date_reference_is_spelled_then_dated() -> None:
     task = make_task("Your reference is AB123 and today's date.")
     reply = await task.reference_with_todays_date(code=" AB123 ")
     assert task.current_reference == "AB123 09/12/2026"
-    # The code spelled, a rest, then the date in words: not one run of digits.
     assert (
         "The reference I have is A as in alpha, B as in bravo, one, two, three ... "
         "and today's date, September 12, 2026. Is that correct?" in reply
@@ -87,7 +73,6 @@ async def test_code_and_date_reference_is_spelled_then_dated() -> None:
 
 
 async def test_a_date_the_representative_gives_replaces_the_call_date() -> None:
-    # Their date can differ from the dial date across a time zone or midnight.
     task = make_task("Jamie R.", "It's my name and the date, the 11th on my end.")
     await task.update_representative_name("Jamie", "R")
     reply = await task.reference_with_todays_date(other_date="09/11/2026")
@@ -122,8 +107,6 @@ async def test_a_written_out_dated_reference_goes_to_the_dated_tool(
 
 
 async def test_a_code_spelled_in_groups_is_still_spelled_back() -> None:
-    # Representatives read codes in groups and STT keeps the spaces; a space is
-    # not a name and a date.
     task = make_task()
     reply = await task.update_call_reference("AB 73921")
     assert "A as in alpha, B as in bravo, seven, three, nine, two, one" in reply
@@ -156,7 +139,6 @@ async def test_confirmation_requires_the_name() -> None:
 
 
 async def test_no_reference_completes_without_a_name() -> None:
-    # A representative who cannot verify and is hanging up is not held for it.
     task = make_task()
     await task.no_reference_available("We cannot provide one.")
     assert result(task).representative_name is None
@@ -178,8 +160,6 @@ async def test_initial_given_later_completes_the_name() -> None:
 
 
 async def test_a_later_record_without_the_initial_keeps_it() -> None:
-    # A spelling correction of the first name must not drop the initial or ask
-    # for it again.
     task = make_task("Jamie R.", "It's Jaime, J A I M E.")
     await task.update_representative_name("Jamie", "R")
     reply = await task.update_representative_name("Jaime")
@@ -199,7 +179,6 @@ async def test_an_initial_the_line_gave_is_recorded(heard: str) -> None:
 
 @pytest.mark.parametrize("heard", ["My name is Megan.", "It's Megan, how's it going?"])
 async def test_an_initial_the_line_never_gave_is_refused(heard: str) -> None:
-    # The real failure: the model filled a missing initial with the caller's own.
     task = make_task(heard)
     with pytest.raises(ToolError, match="has not said S"):
         await task.update_representative_name("Megan", "S")
@@ -251,7 +230,6 @@ async def test_an_initial_given_after_the_read_back_joins_the_reference() -> Non
 
 
 async def test_the_same_name_again_keeps_the_read_back() -> None:
-    # "Yes, Jamie R" to the read-back, recorded again, is not a new reference.
     task = make_task("Jamie R.", "The reference is my name and today's date.")
     await task.update_representative_name("Jamie", "R")
     await task.reference_with_todays_date()
@@ -282,8 +260,6 @@ async def test_name_and_date_reference_needs_the_name_first() -> None:
 
 
 async def test_name_and_date_reference_follows_a_name_correction() -> None:
-    # The read-back is how a misheard name gets caught: the corrected name is
-    # the reference, and the read-back is asked for again.
     task = make_task(
         "Jamie R.",
         "The reference is my name and today's date.",
@@ -310,14 +286,11 @@ async def test_a_code_replaces_a_name_and_date_reference() -> None:
     await task.update_representative_name("Jamie", "R")
     await task.reference_with_todays_date()
     await task.update_call_reference("AB73921")
-    # A later name record no longer changes the reference.
     await task.update_representative_name("Jaime")
     assert task.current_reference == "AB73921"
 
 
 async def test_declined_name_does_not_hold_the_call() -> None:
-    # The gate sends the model back for the name once; a representative who
-    # will not give it must not keep the line open, so the next confirm ends.
     task = make_task()
     await task.update_call_reference("AB73921")
     confirm = next(t for t in task.tools if t.info.name == "confirm_call_reference")
@@ -329,8 +302,6 @@ async def test_declined_name_does_not_hold_the_call() -> None:
 async def test_prompt_carries_the_disclosure() -> None:
     text = make_task().instructions or ""
     assert "virtual assistant" in text
-    # ElevenLabs reads markup aloud (a live call spoke "expr type prosody"), so the
-    # read-back is paced with plain words, never a tag.
     assert "one character at a" in text
     assert "<" not in text
 
@@ -386,7 +357,6 @@ async def test_end_call_collects_the_reference_before_shutting_down(reason) -> N
 
     assert order == ["collect", "shutdown"]
     assert agent.call_reference == CallReferenceResult(reference="AB73921")
-    # The reason rides into the report, where the backend reads a finished call.
     assert job.closing["reason"] == reason
     assert job.closing["reference"] == "AB73921"
 
@@ -410,9 +380,6 @@ async def test_end_call_does_not_shut_down_if_collection_fails() -> None:
 
 def test_interview_exposes_no_reference_tools() -> None:
     agent = InterviewAgent(spec=load_sample_spec())
-    # Reference collection belongs to the closing task; the interview can wait,
-    # record another line's number, or enter closing through end_call, which
-    # runs that task first.
     assert {tool.info.name for tool in agent.tools} == {
         "wait",
         "record_redirect",
@@ -421,8 +388,6 @@ def test_interview_exposes_no_reference_tools() -> None:
 
 
 async def test_task_gets_the_interview_call_date() -> None:
-    # The date is fixed at dial (navigator) and travels to the task unchanged,
-    # so a call crossing midnight still composes the payer's date.
     agent = InterviewAgent(spec=load_sample_spec(), call_date=CALL_DATE)
     with patch("interview.CallReferenceTask") as task_cls:
         task_cls.return_value = AsyncMock(return_value=CallReferenceResult("AB1"))()
@@ -449,5 +414,4 @@ async def test_second_end_call_while_closing_is_refused() -> None:
 
 
 def test_sdk_end_call_tool_still_has_the_private_hangup() -> None:
-    # interview.end_call calls it; the constructor also checks, before dialing.
     assert callable(getattr(EndCallTool(delete_room=True), "_end_call", None))

@@ -1,15 +1,3 @@
-"""How the caller sounds, in words.
-
-Representatives decide the caller is an AI from stiff, formulaic wording, not
-from the voice, and in about a hundred calls a representative who decided that
-never went on to help. Each turn here is replayed from a real call, with
-synthetic identifiers, at the moment before a representative asked whether they
-were talking to an AI: the line the agent says next is the one under test.
-
-Judges check the register and the meaning, not particular words; the few
-substring checks are for the exact phrases that got calls flagged.
-"""
-
 import pytest
 from support.calls import replay, show_response
 
@@ -26,8 +14,6 @@ UHC_PICKUP = [
 async def test_small_talk_gets_a_plain_reply(
     session, start_assistant, judge_llm
 ) -> None:
-    # A UHC call on 2026-09-22. "I'm doing well, thank you. I appreciate
-    # your help." was followed by "Are you a virtual assistant AI? or a live human."
     agent = await start_assistant(caller_first_name="Annie", caller_last_initial="S")
     await replay(agent, UHC_PICKUP)
 
@@ -86,12 +72,6 @@ PT_VERIFIED = [
 async def test_no_diagnosis_code_is_said_the_way_a_caller_says_it(
     session, start_assistant, judge_llm, question
 ) -> None:
-    # From a physical therapy call reviewed by a teammate who makes these calls
-    # by hand: "The verification concerns general benefits. I do not have a
-    # specific diagnosis code for this call." was followed by "am I speaking to
-    # live human representative here?". The teammate's own wording: "I don't
-    # have diagnosis code for this one, will be just general physical therapy
-    # under the CPT that I gave you."
     agent = await start_assistant(
         caller_first_name="Annie",
         caller_last_initial="S",
@@ -129,9 +109,6 @@ async def test_no_diagnosis_code_is_said_the_way_a_caller_says_it(
 async def test_provider_name_is_given_as_a_person_gives_it(
     session, start_assistant, judge_llm
 ) -> None:
-    # A UHC call on 2026-09-21: "It is <the clinic's name>."
-    # then "The NPI number is, ..." and the rep asked "Are you a virtual assistant
-    # or virtual representative?"
     agent = await start_assistant(
         caller_first_name="Annie",
         caller_last_initial="S",
@@ -191,9 +168,6 @@ BENEFITS_THROUGH_COB = PT_VERIFIED + [
 async def test_questions_are_asked_in_a_callers_words(
     session, start_assistant, judge_llm
 ) -> None:
-    # "Does the plan cover services rendered outside the member's home state?"
-    # is the prompt's topic text, and it was read to representatives word for
-    # word on several calls in the two days before this test was written.
     agent = await start_assistant(
         caller_first_name="Annie",
         caller_last_initial="S",

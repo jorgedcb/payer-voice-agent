@@ -1,18 +1,3 @@
-"""The provider's network as the clinic's contracts state it.
-
-Replays a 2026-11-24 UnitedHealthcare physical therapy call on a delegated plan,
-with synthetic identifiers. One representative found the provider in network by
-NPI and tax ID; on the retry, another looked it up by name and address only and
-said out of network. Later she asked whether the provider was contracted, and
-the agent, with nothing on file to answer from, repeated her own answer back as
-a fact: "This provider is not contracted ... Just out of network." She took it
-as the provider's word and said prior authorization was not required.
-
-The call now carries the contracts' network. The agent checks a representative's
-answer against it once, answers "are you contracted?" from it, and collects
-both networks when the answer still disagrees.
-"""
-
 from support.calls import replay, said, show_response, spoken_digits
 
 NPI = "1234567893"

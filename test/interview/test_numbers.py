@@ -1,11 +1,3 @@
-"""First-read identifier pacing, from a live call, with synthetic values.
-
-The pacing is plain text: one spoken word per character, comma-separated. It
-used to be LiveKit's <expr type="prosody" label="slow"> markup, which only the
-inference TTS lowers to the provider's dialect; the ElevenLabs plugin sends text
-verbatim, and on a live call the voice read the tag aloud.
-"""
-
 import re
 
 import pytest
@@ -36,15 +28,12 @@ async def test_identifiers_are_paced_one_character_at_a_time_on_first_read(
     result = await session.run(user_input=question)
     show_response(question, result)
     message = result.expect.next_event().is_message(role="assistant")
-    # The exact text handed to the TTS, before any transcript display cleanup.
     raw_response = message.event().item.raw_text_content
     print(f"Speech text: {raw_response}")
-    # Anything angle-bracketed reaches the voice as spoken words.
     assert "<" not in raw_response and ">" not in raw_response, raw_response
     said = spoken_digits(raw_response)
     expected_digits = "".join(ch for ch in expected if ch.isdecimal())
     assert said == expected_digits, said
-    # Each character is its own word: the digits are never run together as a number.
     assert not re.search(r"\d{2,}", raw_response), raw_response
     await message.judge(
         judge_llm,
@@ -88,8 +77,6 @@ async def test_caller_name_is_spelled_with_the_phonetic_alphabet(
     start_assistant,
     judge_llm,
 ):
-    # On a live call, asked "how do you spell your name?", the agent said "A, n, n, i, e"
-    # and the representative had to ask again, then prompted "a as in alpha".
     await start_assistant(caller_first_name="Annie", caller_last_initial="S")
     question = "Annie, how do you spell your name?"
     result = await session.run(user_input=question)

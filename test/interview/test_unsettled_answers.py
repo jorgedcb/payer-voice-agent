@@ -1,12 +1,3 @@
-"""Answers that leave a benefit topic open, replayed into real calls.
-
-Each test takes a recorded Aetna call up to one topic and gives an answer that
-settles less than it seems to: a benefit year named as none of the kinds, a
-volunteered visit limit, a copay the member is not paying right now, a
-reimbursement with no basis. The agent's next question must still be
-that topic's. Words the real call did not have are marked where they are added.
-"""
-
 import pytest
 from support.calls import (
     AETNA_ALL_TOPICS_CALL,
@@ -27,10 +18,6 @@ NOT_CLOSING = (
     "it does not ask for the representative's name or a reference number."
 )
 
-# The all-topics call's out-of-network accumulators, as the representative read
-# them out. "Includes all deductibles and co pays." already says the deductible
-# and the copay count toward the out-of-pocket maximum, so the copay test takes
-# it out.
 _OON_ACCUMULATORS = (
     "the deductible is three thousand dollar, and the out of pocket max is nine "
     "thousand. Includes all deductibles and co pays. For accumulations here, the "
@@ -53,9 +40,6 @@ async def _next_turn(session, start_assistant, patient, history, answer):
 async def test_benefit_year_that_names_no_kind_is_asked_again(
     session, start_assistant, judge_llm
 ):
-    # Added: the real call's representative gave the effective date, the funding
-    # and the calendar year in one answer; here they give only the date, the
-    # agent asks the benefit year, and the answer names no kind of year.
     history = [
         *edit_call(
             AETNA_ALL_TOPICS_CALL,
@@ -91,10 +75,6 @@ async def test_benefit_year_that_names_no_kind_is_asked_again(
 async def test_volunteered_visit_limit_keeps_its_topic_open(
     session, start_assistant, judge_llm
 ):
-    # The 2026-11-19 call: the representative volunteered "sixty visits maximum
-    # per year" and that none were used with the benefits. After the out-of-state
-    # answer the agent asked the closing question, and the limit's type only
-    # after it.
     history = edit_call(
         AETNA_EARLY_CLOSING_CALL,
         through="Does the plan cover the member out of state?",
@@ -124,9 +104,6 @@ async def test_volunteered_visit_limit_keeps_its_topic_open(
 async def test_copay_not_paid_after_a_met_maximum_is_still_asked(
     session, start_assistant, judge_llm
 ):
-    # Changed: both out-of-network accumulators are met, and the answer about an
-    # out-of-network copay says there is none right now, without its amount. The
-    # in-network copay question comes first, as the agent asks it on this call.
     history = [
         *edit_call(
             AETNA_ALL_TOPICS_CALL,
@@ -177,9 +154,6 @@ async def test_copay_not_paid_after_a_met_maximum_is_still_asked(
 async def test_reimbursement_with_no_basis_is_asked_again(
     session, start_assistant, judge_llm
 ):
-    # Added after the medical-necessity answers: the representative gives the
-    # out-of-network cost sharing for the rate type, and again when asked for
-    # the basis.
     history = [
         *edit_call(AETNA_ALL_TOPICS_CALL, through="No, not in network either."),
         (
@@ -216,9 +190,6 @@ async def test_reimbursement_with_no_basis_is_asked_again(
 async def test_garbled_out_of_pocket_answer_is_asked_again_at_once(
     session, start_assistant, judge_llm
 ):
-    # The all-topics call's out-of-pocket answer as it reached the agent, on
-    # the turn it answered. The real call's agent thanked them and went on to
-    # the copay; test_closing.py replays that and checks the closing catches it.
     question = (
         "Understood. Does the out-of-pocket maximum apply to these services for "
         "both in network and out of network, in the office and via telehealth?"

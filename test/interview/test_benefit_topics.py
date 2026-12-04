@@ -1,9 +1,3 @@
-"""Which benefit topics the verification prompt asks about, offline.
-
-The topics are the prompt's numbered `### N. Title` headings; the backend's
-extraction contract reads the same headings.
-"""
-
 import re
 from itertools import product
 
@@ -36,12 +30,10 @@ def test_topics_follow_what_the_call_asks() -> None:
         "Medical-necessity review",
         "Out-of-network reimbursement",
     ]
-    # The provider's network comes first when only that network is collected.
     assert titles(network_benefit_scope="provider_network")[:2] == [
         "Provider network status",
         "Benefits for physical therapy",
     ]
-    # Topics the spec settles or leaves out are not asked about.
     left_out = set(titles()) - set(
         titles(
             auth_required_in_network=True,
@@ -59,8 +51,6 @@ def test_topics_follow_what_the_call_asks() -> None:
 
 
 def test_every_spec_renders_distinct_topics() -> None:
-    # The entrypoint renders the prompt before dialing; every spec branch must
-    # render, each topic under its own title.
     services = ["physical_therapy", "speech_therapy", "mental_health"]
     auths = [None, True]
     for scope, contract, service, dx, auth_in, auth_out, limits, mnr in product(
@@ -85,6 +75,5 @@ def test_every_spec_renders_distinct_topics() -> None:
         )
         prompt = instructions("verification", spec)
         rendered = _TOPIC.findall(prompt)
-        # Every heading the template rendered is a numbered topic, each its own.
         assert rendered and len(rendered) == prompt.count("\n### ")
         assert len(set(rendered)) == len(rendered)

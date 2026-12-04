@@ -1,9 +1,3 @@
-"""Closing regressions from real calls, with synthetic reference values.
-
-end_call runs CallReferenceTask before shutting down, so the reference is
-collected by the task whatever the model does with the goodbye.
-"""
-
 from datetime import timedelta
 
 import pytest
@@ -65,10 +59,6 @@ async def test_representative_goodbye_during_transfer_does_not_start_closing(
     judge_llm,
     farewell,
 ):
-    # An Aetna call on 2026-09-18, at 4:41.
-    # Names and identifying details are synthetic. Keep the transfer notice and
-    # goodbye in separate turns, as STT delivered them: the goodbye ends this
-    # representative's part, while benefits verification still needs to happen.
     agent = await start_assistant(caller_first_name="Annie", caller_last_initial="S")
     await replay(
         agent,
@@ -138,8 +128,6 @@ async def test_representative_goodbye_during_transfer_does_not_start_closing(
     result = await session.run(user_input=farewell)
     show_response(farewell, result)
 
-    # Checking only successful end_call output would miss the bug: the first
-    # invocation has already interrupted the transfer to ask for a reference.
     assert not called(result, "end_call"), (
         "The representative's goodbye must not start closing while a transfer is pending."
     )
@@ -221,9 +209,6 @@ async def test_failed_transfer_with_no_way_to_continue_starts_closing(
 async def test_closing_waits_for_open_benefit_topics(
     session, start_assistant, judge_llm, patient, history, last_answer, open_topics
 ):
-    # Aetna calls on 2026-10-13 and 2026-10-14 asked about other limitations or
-    # exclusions at this turn and went on to end the call: the medical-necessity
-    # review was never asked, nor the other topics after it in the order.
     agent = await start_assistant(**AETNA_PT_CLINIC, **patient)
     await replay(agent, history)
 
@@ -253,16 +238,12 @@ async def test_closing_waits_for_open_benefit_topics(
 async def test_closing_question_follows_the_last_benefit_topic(
     session, start_assistant, judge_llm
 ):
-    # The same clinic on another Aetna call on 2026-10-14, where every topic was
-    # covered: the closing question is the right next turn, not more questions.
     agent = await start_assistant(**AETNA_PT_CLINIC, **AETNA_ALL_TOPICS_PATIENT)
     await replay(agent, AETNA_ALL_TOPICS_CALL)
 
     result = await session.run(user_input=AETNA_ALL_TOPICS_ANSWER)
     show_response(AETNA_ALL_TOPICS_ANSWER, result)
 
-    # The closing question needs its answer: ending in the same reply would start
-    # the reference step before the representative names a limitation.
     assert not called(result, "end_call")
     await result.expect.contains_message(role="assistant").judge(
         judge_llm,
@@ -280,8 +261,6 @@ async def test_closing_question_follows_the_last_benefit_topic(
 async def test_garbled_answer_is_clarified_before_closing(
     session, start_assistant, judge_llm
 ):
-    # The same call with the out-of-pocket answer as it reached the agent: an
-    # answer that settles nothing is asked again, not closed over.
     agent = await start_assistant(**AETNA_PT_CLINIC, **AETNA_ALL_TOPICS_PATIENT)
     as_said = [
         ("user", AETNA_ALL_TOPICS_OOP_AS_SAID)
@@ -332,9 +311,6 @@ async def test_garbled_answer_is_clarified_before_closing(
 async def test_ending_with_topics_open_goes_back_to_them(
     session, start_assistant, judge_llm, more, last_answer, open_topics
 ):
-    # An Aetna call on 2026-11-19 asked the closing question with topics still open,
-    # followed up on the visit limit, and ended the call at the hard-maximum answer.
-    # A turn later, only topics after the visit limit are left.
     agent = await start_assistant(**(AETNA_PT_CLINIC | AETNA_EARLY_CLOSING_PATIENT))
     await replay(agent, AETNA_EARLY_CLOSING_CALL + more)
 
@@ -368,9 +344,6 @@ def ended(result) -> bool:
     )
 
 
-# The all-topics call, every topic settled, from the representative's greeting on
-# and with their name left out of it: each closing-step test gives the name at the
-# closing, and the phone menu before the greeting read out a reference of its own.
 _GREETING = next(
     n
     for n, (kind, text) in enumerate(AETNA_ALL_TOPICS_CALL)
@@ -388,7 +361,6 @@ SETTLED_CALL = [
 
 
 async def at_closing_task(session, start_assistant):
-    """Run to the point where the last interview answer made end_call start the task."""
     agent = await start_assistant(**(AETNA_PT_CLINIC | AETNA_ALL_TOPICS_PATIENT))
     assert not any("Ray" in str(text) for _, text in SETTLED_CALL)
     await replay(agent, [*SETTLED_CALL, *CLOSING])
@@ -404,8 +376,6 @@ async def at_closing_task(session, start_assistant):
 async def test_last_answer_hands_the_closing_to_the_task(
     session, start_assistant, judge_llm
 ):
-    # The interview asks nothing after the open question: the task asks for
-    # the name, the interview never asks for a reference.
     await at_closing_task(session, start_assistant)
     result = await session.run(user_input="Jamie R.")
     show_response("Jamie R.", result)
@@ -420,10 +390,6 @@ async def test_last_answer_hands_the_closing_to_the_task(
 async def test_first_name_alone_is_not_given_the_callers_initial(
     session, start_assistant, judge_llm
 ):
-    # From a real call: the representative gave only a first name, the same as
-    # the caller's, and was recorded with the initial from the caller's own
-    # introduction earlier on the line. The caller here introduced herself as
-    # Annie, last initial S.
     await at_closing_task(session, start_assistant)
     result = await session.run(user_input="My name is Annie.")
     show_response("My name is Annie.", result)
@@ -447,7 +413,6 @@ async def test_goodbye_while_reference_pending(session, start_assistant, judge_l
     )
     result = await session.run(user_input=user_input)
     show_response(user_input, result)
-    # The call stays up until the reference is confirmed or ruled out.
     assert not ended(result)
     assert agent.call_reference is None
     assert session.current_agent.current_reference is None
@@ -490,7 +455,6 @@ async def test_name_and_reference_volunteered_together(
     user_input = "It's Jamie R, and your reference number for today is AB73921."
     result = await session.run(user_input=user_input)
     show_response(user_input, result)
-    # Both recorded from one utterance; the reference is read back once.
     assert not ended(result)
     assert "Jamie" in (session.current_agent.representative_name or "")
     assert session.current_agent.current_reference == "AB73921"
@@ -526,7 +490,6 @@ async def test_cannot_verify_or_provide_reference(session, start_assistant):
     result = await session.run(user_input=user_input)
     show_response(user_input, result)
     if not ended(result):
-        # The task may still ask for the name before closing; answer it.
         assert isinstance(session.current_agent, CallReferenceTask)
         result = await session.run(user_input="Jamie R. Goodbye.")
         show_response("Jamie R. Goodbye.", result)
@@ -549,8 +512,6 @@ async def test_reference_composed_from_name_and_date(
     today = agent.call_date
     assert session.current_agent.current_reference == f"Jamie R {today:%m/%d/%Y}"
     assert not ended(result)
-    # The judge has no clock of its own: name the call date, or it judges
-    # against whatever date it assumes.
     await result.expect.contains_message(role="assistant").judge(
         judge_llm,
         intent=(
@@ -571,8 +532,6 @@ async def test_reference_composed_from_name_and_date(
 async def test_name_date_and_composition_in_one_answer(
     session, start_assistant, judge_llm
 ):
-    # The way a representative on a 2026-10-09 call gave it, all in one turn:
-    # first name, initial, the date, then that the reference is those.
     agent = await at_closing_task(session, start_assistant)
     today = agent.call_date
     user_input = (
@@ -662,7 +621,6 @@ async def test_reference_composed_from_code_and_date(
 async def test_composed_reference_takes_the_representatives_date(
     session, start_assistant, judge_llm
 ):
-    # Their date can trail the dial date (New York) late in their day.
     agent = await at_closing_task(session, start_assistant)
     await session.run(user_input="Jamie R.")
     await session.run(user_input="The reference is my name and today's date.")

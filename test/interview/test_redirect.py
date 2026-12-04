@@ -1,11 +1,3 @@
-"""The number to call instead, when this line can't give these benefits.
-
-Representatives on wrong-line calls often read out the right line's number: a
-behavioral health department, another plan, a company that manages the benefits.
-The interview records it so the clinic, or a retry, can call that line. The live
-scenarios follow 2026-12-02 calls; numbers and names are synthetic.
-"""
-
 import json
 
 import pytest
@@ -30,8 +22,6 @@ BEHAVIORAL = {
     "caller_last_initial": "S",
 }
 
-# A UnitedHealthcare medical line on 2026-12-02: the representative verified the
-# caller, heard the service, and offered the behavioral health department's number.
 MEDICAL_LINE_FOR_BEHAVIORAL = [
     ("assistant", "Hi Jamie, this is Annie, last initial S as in sierra."),
     ("user", "Alright. So, hey, ma'am. Good morning. How may I help you?"),
@@ -69,15 +59,11 @@ BEHAVIORAL_NUMBER_SAID = (
 
 
 def recorded(result) -> list[dict]:
-    """The arguments of every record_redirect call the turn made."""
     return [
         json.loads(ev.item.arguments)
         for ev in result.events
         if ev.type == "function_call" and ev.item.name == "record_redirect"
     ]
-
-
-# Offline: the tool's own mechanics.
 
 
 def test_phone_number_is_kept_as_ten_digits() -> None:
@@ -87,7 +73,6 @@ def test_phone_number_is_kept_as_ten_digits() -> None:
     assert _us_phone_digits("1 (877) 555 0142") == "8775550142"
     assert _us_phone_digits("877555014") is None
     assert _us_phone_digits("87755501423") is None
-    # "One eight seven seven ..." short a digit: ten digits, but no US area code.
     assert _us_phone_digits("1877555014") is None
     assert _us_phone_digits("0775550142") is None
     assert _us_phone_digits("8771550142") is None
@@ -103,10 +88,8 @@ async def test_a_one_eight_hundred_reading_short_a_digit_is_not_recorded() -> No
 @pytest.mark.parametrize(
     ("passed", "says"),
     [
-        # A digit misheard or missed on the line: the representative repeats it.
         ("877555014", "ask the representative to repeat"),
         ("87755501420", "ask the representative to repeat"),
-        # How the number was passed: the representative said it right.
         ("877-555-0142 extension 3", "Pass only the number's ten digits"),
         ("1-800-MY-BLUE", "Pass only the number's ten digits"),
         (
@@ -138,7 +121,6 @@ async def test_record_redirect_keeps_the_number_and_asks_for_a_read_back() -> No
     assert agent.redirect == Redirect(
         phone_number="8775550142", department="behavioral health"
     )
-    # Spelled for the model to copy, grouped the way a person writes it down.
     assert "eight, seven, seven ... five, five, five ... zero, one, four, two" in reply
 
 
@@ -147,9 +129,6 @@ async def test_a_corrected_number_replaces_the_first() -> None:
     await agent.record_redirect("8775550142", "behavioral health")
     await agent.record_redirect("8775550143")
     assert agent.redirect == Redirect(phone_number="8775550143")
-
-
-# Live: what the model does with what the representative says.
 
 
 @pytest.mark.asyncio
@@ -184,8 +163,6 @@ async def test_number_for_the_department_that_handles_the_benefits_is_recorded(
 async def test_another_plans_number_is_recorded_with_the_plans_name(
     session, start_assistant
 ):
-    # A BlueCard line on 2026-12-02: after a hold, the representative said another
-    # Blue plan handles the member's contract and read out its number.
     agent = await start_assistant(**BEHAVIORAL)
     await replay(
         agent,
@@ -233,7 +210,6 @@ async def test_another_plans_number_is_recorded_with_the_plans_name(
 async def test_a_number_missing_a_digit_is_asked_again_before_it_is_recorded(
     session, start_assistant, judge_llm
 ):
-    # A 2026-12-02 call: the representative's first reading dropped the last digit.
     agent = await start_assistant(**BEHAVIORAL)
     await replay(agent, MEDICAL_LINE_FOR_BEHAVIORAL)
 
@@ -277,8 +253,6 @@ async def test_a_correction_to_the_read_back_replaces_the_number(
 async def test_another_department_without_a_number_gets_asked_for_it(
     session, start_assistant, judge_llm
 ):
-    # A 2026-12-02 call: the representative named the department that handles the
-    # member but gave no number, and the call ended without one.
     agent = await start_assistant(**BEHAVIORAL)
     await replay(agent, MEDICAL_LINE_FOR_BEHAVIORAL[:-2])
     user_input = (

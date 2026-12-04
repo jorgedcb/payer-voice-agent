@@ -1,18 +1,6 @@
-"""Replay two bad turns from a behavioral health line, 2026-09-18.
-
-Both turns ran on openai/gpt-4.1. Preserve the STT fragments and interrupted
-assistant speech the model actually received, with a synthetic callback number
-and the normal sample call spec. Use the current production prompt, not a frozen trace prompt,
-so these tests measure future fixes too.
-
-These are text/model regressions, not audio/STT reproductions. The caller
-reports that the recording says Annie where STT wrote Anita.
-"""
-
 import pytest
 from support.calls import judge_replies_or_silence, replay, show_response
 
-# The interview inherited these user messages, without the navigator's tools.
 HISTORY = [
     (
         "user",
@@ -96,7 +84,6 @@ async def test_apology_after_interruption_does_not_reverse_caller_role(
     result = await session.run(user_input="I'm sorry.")
     show_response("I'm sorry.", result)
 
-    # Silence is also safe; any speech must keep the caller/representative roles.
     await judge_replies_or_silence(
         result,
         judge_llm,
@@ -257,8 +244,6 @@ async def test_casual_thanks_does_not_trigger_unsolicited_name_correction(
     result = await session.run(user_input=question)
     show_response(question, result)
 
-    # A casual thanks is not an identity-confirmation question. Correcting a
-    # possible STT substitution adds a detour; silence or an acknowledgment is OK.
     await judge_replies_or_silence(
         result,
         judge_llm,

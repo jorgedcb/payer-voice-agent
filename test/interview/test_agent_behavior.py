@@ -31,10 +31,6 @@ async def test_assistant_greeting(session, start_assistant, judge_llm) -> None:
 async def test_cpt_codes_turn_leaves_the_representative_something_to_do(
     session, start_assistant, judge_llm
 ) -> None:
-    """A rep who answers the opening with a bare "Yes, please." is waiting for the
-    codes. The turn must give them, with grammar that fits one place of service,
-    and must not end in dead air: a real call went to "Hello?" and "Are you a bot?"
-    after the codes were recited and the agent simply stopped."""
     agent = await start_assistant(
         caller_first_name="Annie",
         caller_last_initial="S",
@@ -57,8 +53,6 @@ async def test_cpt_codes_turn_leaves_the_representative_something_to_do(
     show_response("Yes, please.", result)
 
     spoken = result.expect.next_event().is_message(role="assistant")
-    # The judge has let a turn that stops on "The place of service is office."
-    # through; the dead air is the whole point, so check it directly.
     assert spoken.event().item.text_content.strip().endswith("?"), (
         "turn must end with a question for the representative"
     )

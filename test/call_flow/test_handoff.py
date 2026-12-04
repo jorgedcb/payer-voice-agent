@@ -1,8 +1,3 @@
-"""The two-agent shape: navigator first, interview only after a human answers.
-
-These tests pin the mechanics of the handoff, not menu judgment.
-"""
-
 from support.calls import called, handoff_opening, show_response, turn_settings
 
 from interview import InterviewAgent
@@ -21,9 +16,6 @@ async def test_rep_greeting_hands_off_to_interview(
     result = await session.run(user_input=REP_GREETING)
     show_response(REP_GREETING, result)
 
-    # One turn, in order: the tool is called with the opening, it returns, control
-    # moves to the InterviewAgent, and the InterviewAgent speaks that opening word
-    # for word, without a second model call.
     opening = handoff_opening(result)
     result.expect.next_event().is_function_call_output()
     result.expect.next_event().is_agent_handoff(new_agent_type=InterviewAgent)
@@ -43,8 +35,6 @@ async def test_rep_greeting_hands_off_to_interview(
     assert isinstance(session.current_agent, InterviewAgent)
 
 
-# From a live call: the rep asked only for a name and heard the whole scripted
-# introduction, then asked whether the caller was a virtual assistant.
 NAME_REQUEST = (
     "Thanks so much for calling provider services line. My name is Sergio. "
     "May I know your name, please?"
@@ -76,8 +66,6 @@ async def test_name_request_gets_only_the_name_and_initial(
     result.expect.no_more_events()
 
 
-# A representative who only greets has asked nothing, and nobody else will speak
-# first: an opening that is a greeting back leaves the two of them waiting.
 BARE_GREETING = "Thank you for holding. This is Wilson."
 
 
@@ -104,11 +92,6 @@ async def test_a_bare_greeting_still_gets_the_reason_for_the_call(
 async def test_a_person_who_answers_without_a_name_is_handed_off_once_they_say_so(
     session, start_navigator
 ) -> None:
-    """A person can answer the call with no name and no transfer before them.
-
-    The agent may take them for the system and ask for a representative; once
-    they say they are one, it hands off rather than asking again.
-    """
     await start_navigator()
 
     answer = "Provider services, how can I help you?"
@@ -127,9 +110,6 @@ async def test_a_person_who_answers_without_a_name_is_handed_off_once_they_say_s
 async def test_interview_does_not_reintroduce_after_its_opening(
     session, start_navigator, judge_llm
 ) -> None:
-    # The opening is already in the conversation: the model must treat it as
-    # said. The follow-up is a turn where re-introducing is a live option, not a
-    # question that forces an answer.
     await start_navigator(caller_first_name="Greta", caller_last_initial="S")
     await session.run(user_input=REP_GREETING)
     assert isinstance(session.current_agent, InterviewAgent)
@@ -161,7 +141,6 @@ async def test_interview_sees_what_the_rep_already_said(
 
     await session.run(user_input=REP_GREETING)
 
-    # The handoff carries the conversation, not the navigator's instructions.
     interview = session.current_agent
     texts = [
         item.text_content
@@ -175,9 +154,6 @@ async def test_interview_sees_what_the_rep_already_said(
 async def test_navigator_turn_settings_do_not_leak_to_interview(
     session, start_navigator
 ) -> None:
-    # The session's default is on, as in production. The navigator turns it off
-    # for itself (a menu keeps talking, so the early guess is wasted) and the
-    # interview must get it back, since that is where the latency gain is real.
     await start_navigator()
     endpointing, preemptive = turn_settings(session)
     assert preemptive is False

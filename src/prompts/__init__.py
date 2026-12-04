@@ -1,5 +1,3 @@
-"""The agent's authored language, loaded like application templates."""
-
 from datetime import date, datetime
 from functools import cache
 from importlib.resources import files
@@ -39,13 +37,6 @@ DISCLOSURE = (
 )
 
 
-# StrictUndefined: a variable with no value raises at session start rather than
-# rendering empty. On this prompt an empty render is a rep hearing "The NPI number
-# is ." -- a call that never starts is the better failure.
-#
-# trim_blocks/lstrip_blocks are deliberately OFF: the prompt hand-tunes its own
-# whitespace with {%- and -%}, and turning them on would silently change spacing
-# the author already controls.
 _env = Environment(undefined=StrictUndefined, keep_trailing_newline=True)
 
 _env.filters.update(
@@ -63,9 +54,6 @@ _env.filters.update(
 _env.globals.update(disclosure=DISCLOSURE)
 
 
-# Which phase of the call a prompt is rendered for. A closed set because the
-# templates branch on `phase == "menu"`: any other spelling silently renders the
-# hold variant, which would drop the menu's own rules while its tools stay.
 Phase = Literal["menu", "hold"]
 
 
@@ -78,13 +66,10 @@ def _template(name: str):
 
 
 def call_date_today() -> date:
-    """Today in the payers' time zone; captured once at dial so the whole call agrees."""
     return datetime.now(ZoneInfo("America/New_York")).date()
 
 
 def instructions(name: str, spec: CallSpec, *, phase: Phase = "menu") -> str:
-    """Render backend fields directly; filters handle presentation, not call data."""
-    # A spec field named like one of these raises here, on every call.
     return _template(name).render(
         **spec.model_dump(),
         habilitative=spec.habilitative,

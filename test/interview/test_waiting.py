@@ -1,5 +1,3 @@
-"""Give the representative time, with silence or a brief acknowledgment."""
-
 import pytest
 from support.calls import (
     assert_wait_is_exclusive,

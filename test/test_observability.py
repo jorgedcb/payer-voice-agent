@@ -1,5 +1,3 @@
-"""PHI remains out of stdout and unapproved telemetry destinations."""
-
 import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
@@ -50,7 +48,6 @@ async def test_dial_error_logs_and_shutdown_omit_provider_details(monkeypatch, c
 
 
 async def test_session_start_log_omits_caller_and_facility(monkeypatch, caplog):
-    # Stop immediately at pipeline construction, before model/voice access.
     import logging
 
     class PipelineReached(Exception):
@@ -126,7 +123,6 @@ async def test_dial_retains_only_validated_protocol_codes(
     assert expected in caplog.text
     assert "synthetic patient secret" not in caplog.text
     assert "12025550100" not in caplog.text
-    # A dial that never connected must not be stamped as answered.
     assert not hasattr(ctx, "answered_at")
 
 
@@ -145,9 +141,6 @@ async def test_answered_dial_marks_the_answer_time(monkeypatch):
 
 @pytest.fixture
 def restore_livekit_tracer():
-    """Undo ``set_tracer_provider``: it rebinds a module-global tracer, which
-    monkeypatch cannot see, and the provider it installs must be shut down or its
-    processors keep collecting every later test's spans."""
     from livekit.agents.telemetry import tracer as lk_tracer
 
     previous = lk_tracer._tracer_provider
@@ -161,13 +154,6 @@ def restore_livekit_tracer():
 def test_spans_carry_call_id_as_langfuse_session_inside_a_job(
     monkeypatch, restore_livekit_tracer
 ):
-    """Langfuse groups a call by ``langfuse.session.id``. LiveKit's own metadata
-    processor only applies caller metadata outside a job context; inside one it
-    stamps its job attributes and returns, so Langfuse fell back to the room SID.
-
-    The span is created through LiveKit's tracer, the accessor the voice pipeline
-    uses, so the test also guards the wiring from ``set_tracer_provider`` to the
-    spans that actually reach Langfuse."""
     import opentelemetry.exporter.otlp.proto.http.trace_exporter as exporter_module
     import opentelemetry.sdk.trace.export as processor_module
     from livekit.agents.telemetry import tracer as lk_tracer
@@ -182,10 +168,6 @@ def test_spans_carry_call_id_as_langfuse_session_inside_a_job(
     monkeypatch.setenv("LANGFUSE_SECRET_KEY", "synthetic-secret")
     monkeypatch.setattr(exporter_module, "OTLPSpanExporter", Mock())
     monkeypatch.setattr(processor_module, "BatchSpanProcessor", Mock())
-    # Simulate a running job the way livekit-agents 1.8.0 resolves it: the metadata
-    # processor asks this private hook for per-job attributes and, when it answers,
-    # stamps those and returns. If LiveKit renames it, this is a LiveKit change to
-    # re-verify, not a regression in the agent.
     assert hasattr(lk_traces, "_job_stamp_attributes"), (
         "livekit-agents changed its job telemetry internals"
     )

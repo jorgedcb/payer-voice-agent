@@ -62,12 +62,8 @@ def render(tallies: dict[str, Tally], minimum: float) -> tuple[str, bool]:
             flag = " :red_circle:"
         lines.append(f"| `{name}` | {t.passed}/{t.runs} | {t.rate:.0%}{flag} |")
         if t.failures:
-            # The first failure's first line, whatever the threshold: an
-            # informational section still needs to say what went wrong.
             lines.append(f"| | | {t.failures[0].replace('|', '&#124;')} |")
     if not rows:
-        # Nothing collected is a broken selection (marker or config drift), not
-        # a clean night: report it as a failure so the run cannot stay green.
         lines.append("| (no tests ran) | | :red_circle: |")
         below = True
     return "\n".join(lines), below

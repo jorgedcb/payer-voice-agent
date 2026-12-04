@@ -10,7 +10,6 @@ import agent
 
 @pytest.fixture
 def call_context():
-    # Exercise the installed SDK's room deletion helper at its network boundary.
     ctx = SimpleNamespace(
         is_fake_job=lambda: False,
         _room=SimpleNamespace(name="synthetic-call"),
@@ -67,7 +66,6 @@ async def test_dial_timeout_runs_cleanup_with_session_end(call_context, monkeypa
     monkeypatch.setattr(agent, "save_session_report", AsyncMock())
     assert not await agent.dial(ctx, "+12025550100")
     assert reasons == ["dial failed: request timeout"]
-    # The SDK invokes this hook after the requested shutdown.
     await agent.on_session_end(ctx)
     ctx.api.room.delete_room.assert_awaited_once()
 

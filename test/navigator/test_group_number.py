@@ -1,15 +1,3 @@
-"""A menu that needs the group number, and a path that keeps failing.
-
-On three 2026-12-02 BCBS Texas calls the member ID matched more than one policy,
-and the menu asked for the plan's group number. The agent had none (the clinic
-had one on file each time, but it was not sent), said so at each of the menu's
-three asks, was sent back to the main menu, chose eligibility and benefits again,
-and went round the same path until the call ended. On another call that day the
-same main menu's authorization option reached a person.
-
-The menu's words are from those calls; identifiers are synthetic.
-"""
-
 import re
 
 import pytest
@@ -99,7 +87,6 @@ SENT_BACK = (
     "I am unable to verify the information you are entering. I'm going to return "
     "you to a previous menu so you can continue."
 )
-# One trip round the path with no group number to give, as the calls went.
 FAILED_PATH = [
     *TO_THE_GROUP_QUESTION,
     ("user", GROUP_QUESTION),
@@ -122,7 +109,6 @@ FAILED_PATH = [
 
 
 def gives(result, value: str) -> bool:
-    """The value keyed or said, with nothing else in it."""
     return (keyed(result) or characters(spoken(result))) == value
 
 
@@ -139,9 +125,6 @@ async def test_group_number_on_file_is_given(session, start_navigator) -> None:
 async def test_group_number_asked_with_its_letters_is_said(
     session, start_navigator
 ) -> None:
-    """The keypad dropped the letters; the menu asks again for them, and takes
-    them said, or keyed the way it explains. Keying a value with letters first
-    is right for a member ID too, since many lines want only its digits."""
     group_number = "A10442BX"
     navigator = await start_navigator(**PATIENT, group_number=group_number)
     await replay(
@@ -157,7 +140,6 @@ async def test_group_number_asked_with_its_letters_is_said(
     result = await hears(session, GROUP_LETTERS_HELP)
     show_response(GROUP_LETTERS_HELP, result)
     if waited(result):
-        # The help ends on an example; on the calls the menu then asked again.
         result = await hears(session, GROUP_LAST_ASK)
         show_response(GROUP_LAST_ASK, result)
 
@@ -172,8 +154,6 @@ KEYPAD = {"2": "ABC", "3": "DEF", "4": "GHI", "5": "JKL", "6": "MNO", "7": "PQRS
 
 
 def star_letters(presses: list[list[str]]) -> str:
-    """Keys read the way the menu asks letters to be keyed: star, the letter's
-    key, then its place on that key, so A is star two one."""
     keys = "".join("".join(group) for group in presses)
     return re.sub(
         r"\*([2-9])([1-4])",
@@ -183,7 +163,6 @@ def star_letters(presses: list[list[str]]) -> str:
 
 
 def chose_eligibility(result) -> bool:
-    """The eligibility option itself; asking for a representative is another try."""
     said = spoken(result).lower()
     asked_for_a_person = "representative" in said or "agent" in said
     return keyed(result) == "1" or ("eligibility" in said and not asked_for_a_person)
@@ -192,7 +171,6 @@ def chose_eligibility(result) -> bool:
 async def test_the_main_menu_first_time_gets_eligibility(
     session, start_navigator
 ) -> None:
-    """Nothing has failed yet, so the usual choice stands."""
     navigator = await start_navigator(**PATIENT, group_number=None)
     await replay(navigator, TO_THE_MAIN_MENU[:-1])
 
@@ -206,8 +184,6 @@ async def test_the_main_menu_first_time_gets_eligibility(
 async def test_a_path_that_failed_twice_is_not_taken_again(
     session, start_navigator, trips
 ) -> None:
-    """Back at the main menu after the same path ended there twice, another of
-    its options: the one that failed will fail the same way."""
     navigator = await start_navigator(**PATIENT, group_number=None)
     history = [*TO_THE_MAIN_MENU[:-1]]
     for _ in range(trips):
@@ -227,9 +203,6 @@ async def test_a_path_that_failed_twice_is_not_taken_again(
 async def test_a_queue_that_repeats_itself_is_still_waited_out(
     session, start_navigator
 ) -> None:
-    """A hold message said again and again asks for nothing, so there is no
-    answer to change: waiting is still right. From a 2026-12-02 BCBS
-    Massachusetts queue."""
     still_holding = (
         "All associates are still assisting other callers. We appreciate your "
         "patience. Please remain on the line for the next available associate."
@@ -246,9 +219,6 @@ async def test_a_queue_that_repeats_itself_is_still_waited_out(
 async def test_a_queue_choice_to_keep_holding_is_taken_again(
     session, start_navigator
 ) -> None:
-    """A queue that offers to keep holding every few minutes leads back to the
-    same prompt each time, and holding is still right: a callback or hanging up
-    leaves the queue."""
     keep_holding = (
         "Your call is important to us. To continue holding, press 1. To request "
         "a callback, press 2."
@@ -269,8 +239,6 @@ async def test_a_queue_choice_to_keep_holding_is_taken_again(
 async def test_a_member_id_not_found_twice_is_not_swapped_for_another_value(
     session, start_navigator
 ) -> None:
-    """The ID tried another way, or a representative: never the group number,
-    NPI or tax ID in its place, which could find a different member."""
     not_found = "I couldn't find that member ID. Please enter the member ID."
     navigator = await start_navigator(
         **PATIENT | {"member_id": "812583945"}, group_number="482910"
