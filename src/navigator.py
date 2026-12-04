@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Mapping
 from datetime import date
 from typing import Final, Literal
 
@@ -7,15 +8,16 @@ from livekit.agents import (
     RunContext,
     TurnHandlingOptions,
     function_tool,
-    inference,
     llm,
 )
 from livekit.agents.beta.tools import EndCallTool
 from livekit.agents.beta.tools import send_dtmf_events as sdk_send_dtmf_events
 from livekit.agents.beta.workflows.utils import DtmfEvent
+from livekit.agents.inference.llm import ReasoningEffort
 
 from dispatch import CallSpec
 from interview import InterviewAgent
+from models import tool_calling_llm
 from prompts import Phase, call_date_today, instructions
 
 logger = logging.getLogger(__name__)
@@ -23,7 +25,10 @@ logger = logging.getLogger(__name__)
 PROMPT = "navigator"
 
 NAVIGATOR_LLM = "openai/gpt-6-sol"
-PHASE_REASONING: Final[dict[Phase, str]] = {"menu": "medium", "hold": "none"}
+PHASE_REASONING: Final[dict[Phase, ReasoningEffort]] = {
+    "menu": "medium",
+    "hold": "none",
+}
 NAVIGATOR_FALLBACK_LLM = "google/gemini-3.8-flash"
 
 MENU_TURN_HANDLING = TurnHandlingOptions(
@@ -36,20 +41,21 @@ HOLD_TURN_HANDLING = TurnHandlingOptions(
 )
 
 
-def navigator_primary_llm(model: str = NAVIGATOR_LLM) -> inference.LLM:
-    return inference.LLM(model=model, extra_kwargs={"parallel_tool_calls": False})
+def navigator_primary_llm(phase: Phase, model: str = NAVIGATOR_LLM) -> llm.LLM:
+    return tool_calling_llm(model, PHASE_REASONING[phase])
 
 
-def navigator_llm() -> llm.LLM:
+def navigator_llm(phase: Phase) -> llm.LLM:
     return llm.FallbackAdapter(
         [
-            navigator_primary_llm(),
-            inference.LLM(
-                model=NAVIGATOR_FALLBACK_LLM,
-                extra_kwargs={"parallel_tool_calls": False},
-            ),
+            navigator_primary_llm(phase),
+            tool_calling_llm(NAVIGATOR_FALLBACK_LLM, PHASE_REASONING[phase]),
         ]
     )
+
+
+def navigator_llms() -> dict[Phase, llm.LLM]:
+    return {"menu": navigator_llm("menu"), "hold": navigator_llm("hold")}
 
 
 PhoneKey = Literal["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "*", "#"]
@@ -68,7 +74,7 @@ class _PhoneSystemAgent(Agent):
         phase: Phase,
         turn_handling: TurnHandlingOptions,
         call_date: date,
-        llm_model: llm.LLM | None = None,
+        llm_model: llm.LLM,
         chat_ctx: llm.ChatContext | None = None,
     ) -> None:
         end_call_tool = EndCallTool(
@@ -80,7 +86,6 @@ class _PhoneSystemAgent(Agent):
             delete_room=True,
             end_instructions=None,
         )
-        llm_model = llm_model or navigator_llm()
         super().__init__(
             instructions=instructions(PROMPT, spec, phase=phase),
             llm=llm_model,
@@ -91,15 +96,14 @@ class _PhoneSystemAgent(Agent):
         self._spec = spec
         self._call_date = call_date
         self._llm_model = llm_model
-        self._reasoning_effort = PHASE_REASONING[phase]
 
     async def llm_node(self, chat_ctx, tools, model_settings):
         async with self._llm_model.chat(
             chat_ctx=chat_ctx,
             tools=tools,
             tool_choice="required",
+            parallel_tool_calls=False,
             conn_options=self.session.conn_options.llm_conn_options,
-            extra_kwargs={"reasoning_effort": self._reasoning_effort},
         ) as stream:
             async for chunk in stream:
                 yield chunk
@@ -152,7 +156,7 @@ class HoldAgent(_PhoneSystemAgent):
         *,
         spec: CallSpec,
         call_date: date,
-        llm_model: llm.LLM | None = None,
+        llm_model: llm.LLM,
         chat_ctx: llm.ChatContext | None = None,
     ) -> None:
         super().__init__(
@@ -170,15 +174,17 @@ class NavigatorAgent(_PhoneSystemAgent):
         self,
         spec: CallSpec,
         *,
-        llm_model: llm.LLM | None = None,
+        llm_models: Mapping[Phase, llm.LLM] | None = None,
     ) -> None:
+        llm_models = llm_models or navigator_llms()
         super().__init__(
             spec=spec,
             phase="menu",
             turn_handling=MENU_TURN_HANDLING,
             call_date=call_date_today(),
-            llm_model=llm_model,
+            llm_model=llm_models["menu"],
         )
+        self._hold_llm_model = llm_models["hold"]
 
     @function_tool()
     async def hold_for_representative(self) -> HoldAgent:
@@ -198,5 +204,5 @@ class NavigatorAgent(_PhoneSystemAgent):
             spec=self._spec,
             chat_ctx=self.chat_ctx.copy(exclude_instructions=True),
             call_date=self._call_date,
-            llm_model=self._llm_model,
+            llm_model=self._hold_llm_model,
         )

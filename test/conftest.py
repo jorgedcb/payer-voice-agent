@@ -45,6 +45,12 @@ def pytest_collection_modifyitems(config, items):
 
 
 @pytest.fixture
+def inference_credentials(monkeypatch) -> None:
+    monkeypatch.setenv("LIVEKIT_API_KEY", "test-key")
+    monkeypatch.setenv("LIVEKIT_API_SECRET", "test-secret-of-thirty-two-bytes-!!")
+
+
+@pytest.fixture
 async def llm(request):
     if request.config.getoption("--offline"):
         pytest.skip("requires LiveKit inference")
@@ -87,11 +93,12 @@ async def start_assistant(session):
 async def navigator_llm(request):
     if request.config.getoption("--offline"):
         pytest.skip("requires LiveKit inference")
-    model = navigator.navigator_primary_llm(
-        NAVIGATOR_TEST_MODEL or navigator.NAVIGATOR_LLM
-    )
-    async with model:
-        yield model
+    model = NAVIGATOR_TEST_MODEL or navigator.NAVIGATOR_LLM
+    async with (
+        navigator.navigator_primary_llm("menu", model) as menu,
+        navigator.navigator_primary_llm("hold", model) as hold,
+    ):
+        yield {"menu": menu, "hold": hold}
 
 
 def _send_dtmf_events(_ctx, events) -> None:
@@ -106,9 +113,11 @@ async def start_navigator(navigator_llm, session):
     async def _start(*, phase: str = "menu", **overrides) -> NavigatorAgent | HoldAgent:
         spec = sample_spec(**overrides)
         under_test: NavigatorAgent | HoldAgent = (
-            HoldAgent(spec=spec, call_date=call_date_today(), llm_model=navigator_llm)
+            HoldAgent(
+                spec=spec, call_date=call_date_today(), llm_model=navigator_llm["hold"]
+            )
             if phase == "hold"
-            else NavigatorAgent(spec=spec, llm_model=navigator_llm)
+            else NavigatorAgent(spec=spec, llm_models=navigator_llm)
         )
         await session.start(under_test)
         return under_test

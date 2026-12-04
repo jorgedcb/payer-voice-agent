@@ -111,6 +111,33 @@ else in context, `none` and `low` got it wrong 6 of 6 times and `medium` and
 effort is pinned rather than left to the provider's default, which can change
 on its side.
 
+The menu phase asks for that effort through the Responses API
+(`inference.responses.LLM`); the queue phase, at `none`, stays on Chat
+Completions. OpenAI's Chat Completions API does not reason on a turn that
+carries function tools, and every navigator turn carries them. LiveKit
+Inference's public gateway reasoned on such a request anyway, and the gateway
+that agents deployed to LiveKit Cloud are pointed at did not, with no error
+either way, so local and CI runs reasoned while deployed calls did not. In
+December 2026, on an agent deployed to LiveKit Cloud and replaying the Horizon
+turn above, the Chat Completions LLM at `medium` spent no reasoning tokens and
+keyed the stray digit on 13 of 13 turns; the same turn sent without tools
+reasoned 4 of 5 times. On the Responses LLM, deployed the same way, 21 of 21
+turns reasoned and 19 keyed the right digits. Median time to first token went
+from about 1.0 s to about 1.3 s. A turn can reason and still key the stray
+digit: reasoning makes the mistake rare, not impossible.
+
+The rule lives in one place, `tool_calling_llm`, which the interview's model
+is built with too: an OpenAI model at any effort but `none` goes to the
+Responses API, and everything else to Chat Completions. Responses requests ask
+for `store: false`, and LiveKit's gateway is documented to force that anyway,
+so the member details in the prompt are not kept as stored responses.
+
+The menu's fallback, Gemini 3.8 Flash at `medium` on Chat Completions, does
+get its effort on a deployed agent, but it is not a like-for-like stand-in. On
+the same Horizon turn, deployed, 3 of 5 turns reasoned and took 5.7 to 9.4 s
+to the first token, 2 of 5 keyed the right digits, and a sixth timed out. It
+runs only when OpenAI's requests fail, and was not changed here.
+
 Reasoning in the menu also tells people from payers' assistants apart. At
 `none`, 5 of the 9 calls on 2026-12-02 that were handed off before reaching a
 queue went to an assistant, each on an unnamed "How can I help you today?",
@@ -128,8 +155,11 @@ still in the menu, 1,030 / 1,410, 980 / 1,082 and 1,048 / 1,209 ms.
 Of 125 pickups on 2026-12-02's calls, 112 came in the queue phase, where the
 handoff turn at `none` took 1,053 ms (median of 20, p90 1,191) against 1,104
 ms (p90 1,561) at the provider's default, so the queue stays at `none`.
-LiveKit takes an effort per request as well as per client, so the navigator's
-one adapter, carried across the switch, sends each turn its phase's effort.
+Each phase has its own model with its effort set on it, both built when the
+call starts, so the switch to the queue does not wait on building one. The
+queue's adapter starts without the menu adapter's record of which model was
+failing, so during an OpenAI outage its first turn tries OpenAI once more
+before falling back.
 
 More reasoning does not stand in for those interview rules. With them taken out
 of the prompts, Sol failed the tests behind them at `none`, `minimal` and `low`

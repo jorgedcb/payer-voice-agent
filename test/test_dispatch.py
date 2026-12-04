@@ -180,7 +180,10 @@ async def test_handoff_uses_the_same_spec_with_phase_specific_formatting():
     from navigator import NavigatorAgent
 
     spec = prepare(payload())
-    navigator = NavigatorAgent(spec=spec, llm_model=Mock(spec=llm.LLM))
+    navigator = NavigatorAgent(
+        spec=spec,
+        llm_models={"menu": Mock(spec=llm.LLM), "hold": Mock(spec=llm.LLM)},
+    )
     interview = await navigator.representative_answered(opening="Hi, this is Greta.")
     assert "W123456789" in navigator.instructions
     assert (

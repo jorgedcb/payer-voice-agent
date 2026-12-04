@@ -12,10 +12,14 @@ from prompts import call_date_today
 
 @pytest.fixture(params=[NavigatorAgent, HoldAgent])
 def keypad(request):
-    kwargs = {"spec": sample_spec(), "llm_model": MagicMock(spec=llm.LLM)}
-    if request.param is HoldAgent:
-        kwargs["call_date"] = call_date_today()
-    agent = request.param(**kwargs)
+    model = MagicMock(spec=llm.LLM)
+    agent = (
+        HoldAgent(spec=sample_spec(), call_date=call_date_today(), llm_model=model)
+        if request.param is HoldAgent
+        else NavigatorAgent(
+            spec=sample_spec(), llm_models={"menu": model, "hold": model}
+        )
+    )
     return next(tool for tool in agent.tools if tool.id == "send_dtmf_events")
 
 

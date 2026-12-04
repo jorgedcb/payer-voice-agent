@@ -17,6 +17,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "aiohttp>=3.14.4",
     "deptry>=0.23.0",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
@@ -50,9 +51,9 @@ python_version = "3.14"
 ignore_missing_imports = true
 
 [tool.deptry]
-known_first_party = ["agent", "call_reference", "dispatch", "interview", "navigator", "pass_rates", "prompts", "recording", "report", "support", "tracing", "voices"]
-# Tests are scanned too; pytest is only imported there.
+known_first_party = ["agent", "call_reference", "dispatch", "interview", "models", "navigator", "pass_rates", "prompts", "recording", "report", "support", "tracing", "voices"]
+# Tests are scanned too; pytest and aiohttp are only imported there.
 exclude = ["venv", "\\.venv", "\\.git"]
 
 [tool.deptry.per_rule_ignores]
-DEP004 = ["pytest"]
+DEP004 = ["aiohttp", "pytest"]

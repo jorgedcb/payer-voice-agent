@@ -5,10 +5,8 @@ from voices import DEFAULT_TTS_VOICE_ID, TTS_MODEL, TTS_VOICE_SETTINGS, tts_chai
 
 
 @pytest.fixture(autouse=True)
-def _keys(monkeypatch):
+def _keys(monkeypatch, inference_credentials):
     monkeypatch.setenv("ELEVEN_API_KEY", "test-key")
-    monkeypatch.setenv("LIVEKIT_API_KEY", "test-key")
-    monkeypatch.setenv("LIVEKIT_API_SECRET", "test-secret")
 
 
 def test_the_spec_picks_the_voice() -> None:

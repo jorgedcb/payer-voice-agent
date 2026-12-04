@@ -20,7 +20,7 @@ from livekit.agents import (
     stt,
     tts,
 )
-from livekit.agents.inference.llm import ReasoningSetting
+from livekit.agents.inference.llm import ReasoningEffort
 from livekit.plugins import noise_cancellation, silero
 
 import call_reference
@@ -29,6 +29,7 @@ import navigator
 import prompts
 import report
 from dispatch import load_sample_spec, parse_dispatch
+from models import tool_calling_llm
 from navigator import NavigatorAgent
 from recording import start_recording
 from report import on_session_end as save_session_report
@@ -44,9 +45,11 @@ FALLBACK_LLM = navigator.NAVIGATOR_FALLBACK_LLM
 
 def primary_llm(
     model: str = PRIMARY_LLM,
-    reasoning: ReasoningSetting | NotGiven = PRIMARY_LLM_REASONING,
-) -> inference.LLM:
-    return inference.LLM(model=model, reasoning=reasoning)
+    reasoning: ReasoningEffort | NotGiven = PRIMARY_LLM_REASONING,
+) -> llm.LLM:
+    if isinstance(reasoning, NotGiven):
+        return inference.LLM(model=model)
+    return tool_calling_llm(model, reasoning)
 
 
 PAYER_IDENTITY = "payer"

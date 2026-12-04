@@ -1,7 +1,9 @@
 from unittest.mock import MagicMock, PropertyMock, patch
 
 import pytest
-from livekit.agents import ModelSettings, llm
+from aiohttp import web
+from aiohttp.test_utils import TestServer
+from livekit.agents import APIConnectOptions, APIError, ModelSettings, llm
 from livekit.agents.llm.tool_context import get_fnc_tool_names
 from support.calls import (
     AETNA_CALL,
@@ -15,7 +17,12 @@ from support.calls import (
 
 from dispatch import sample_spec
 from interview import InterviewAgent
-from navigator import HOLD_TURN_HANDLING, MENU_TURN_HANDLING, HoldAgent, NavigatorAgent
+from navigator import (
+    HOLD_TURN_HANDLING,
+    MENU_TURN_HANDLING,
+    HoldAgent,
+    NavigatorAgent,
+)
 from prompts import call_date_today
 
 TRANSFER = (
@@ -29,7 +36,10 @@ MENU = (
 
 
 def a_navigator() -> NavigatorAgent:
-    return NavigatorAgent(spec=sample_spec(), llm_model=MagicMock(spec=llm.LLM))
+    return NavigatorAgent(
+        spec=sample_spec(),
+        llm_models={"menu": MagicMock(spec=llm.LLM), "hold": MagicMock(spec=llm.LLM)},
+    )
 
 
 def a_hold_agent() -> HoldAgent:
@@ -64,7 +74,8 @@ async def test_the_switch_carries_the_call_into_the_queue() -> None:
     assert isinstance(hold, HoldAgent)
     assert hold._spec == navigator._spec
     assert hold._call_date == navigator._call_date
-    assert hold.llm is navigator.llm
+    assert hold.llm is navigator._hold_llm_model
+    assert hold.llm is not navigator.llm
     assert [item.id for item in hold.chat_ctx.items] == [
         item.id for item in navigator.chat_ctx.items
     ]
@@ -73,39 +84,82 @@ async def test_the_switch_carries_the_call_into_the_queue() -> None:
     assert navigator._spec.member_id in hold.instructions
 
 
-class _NoChunks:
-    async def __aenter__(self):
-        return self
+@pytest.fixture
+async def inference_requests(monkeypatch, inference_credentials):
+    received: list[tuple[str, dict]] = []
 
-    async def __aexit__(self, *_):
-        return None
+    async def refuse(request: web.Request) -> web.Response:
+        received.append((request.path, await request.json()))
+        return web.json_response({"error": {"message": "refused"}}, status=400)
 
-    def __aiter__(self):
-        return self
+    app = web.Application()
+    app.router.add_post("/{tail:.*}", refuse)
+    async with TestServer(app) as server:
+        monkeypatch.setenv("LIVEKIT_INFERENCE_URL", str(server.make_url("/v1")))
+        yield received
 
-    async def __anext__(self):
-        raise StopAsyncIteration
+
+def first_request_to_each_model(received) -> list[tuple[str, dict]]:
+    first: dict[str, tuple[str, dict]] = {}
+    for path, sent in received:
+        first.setdefault(sent["model"], (path, sent))
+    return list(first.values())
 
 
-async def test_each_phase_sends_its_reasoning_effort_with_every_turn() -> None:
-    model = MagicMock(spec=llm.LLM)
-    model.chat.return_value = _NoChunks()
-    navigator = NavigatorAgent(spec=sample_spec(), llm_model=model)
-    hold = await navigator.hold_for_representative()
-
-    with patch.object(NavigatorAgent, "session", new_callable=PropertyMock):
-        async for _ in navigator.llm_node(llm.ChatContext(), [], ModelSettings()):
+async def take_a_turn(agent: NavigatorAgent | HoldAgent) -> None:
+    session = MagicMock()
+    session.conn_options.llm_conn_options = APIConnectOptions(max_retry=0, timeout=5)
+    with (
+        patch.object(type(agent), "session", new_callable=PropertyMock) as its_session,
+        pytest.raises(APIError),
+    ):
+        its_session.return_value = session
+        chat_ctx = llm.ChatContext()
+        chat_ctx.add_message(role="user", content=MENU)
+        async for _ in agent.llm_node(chat_ctx, agent.tools, ModelSettings()):
             pass
-    with patch.object(HoldAgent, "session", new_callable=PropertyMock):
-        async for _ in hold.llm_node(llm.ChatContext(), [], ModelSettings()):
-            pass
 
-    calls = model.chat.call_args_list
-    assert [c.kwargs["extra_kwargs"] for c in calls] == [
-        {"reasoning_effort": "medium"},
-        {"reasoning_effort": "none"},
-    ]
-    assert [c.kwargs["tool_choice"] for c in calls] == ["required", "required"]
+
+async def test_the_menu_reasons_on_the_api_that_reasons_with_tools(
+    inference_requests,
+) -> None:
+    await take_a_turn(NavigatorAgent(spec=sample_spec()))
+
+    (primary_path, primary), (fallback_path, fallback) = first_request_to_each_model(
+        inference_requests
+    )
+    assert primary_path == "/v1/responses"
+    assert primary["model"] == "openai/gpt-6-sol"
+    assert primary["reasoning"] == {"effort": "medium"}
+    assert primary["store"] is False
+    assert fallback_path == "/v1/chat/completions"
+    assert fallback["model"] == "google/gemini-3.8-flash"
+    assert fallback["reasoning_effort"] == "medium"
+    for sent in (primary, fallback):
+        assert sent["tool_choice"] == "required"
+        assert sent["parallel_tool_calls"] is False
+
+
+async def test_the_queue_answers_without_reasoning(inference_requests) -> None:
+    navigator = NavigatorAgent(spec=sample_spec())
+
+    await take_a_turn(await navigator.hold_for_representative())
+
+    (primary_path, primary), (fallback_path, fallback) = first_request_to_each_model(
+        inference_requests
+    )
+    assert primary_path == fallback_path == "/v1/chat/completions"
+    assert primary["model"] == "openai/gpt-6-sol"
+    assert fallback["model"] == "google/gemini-3.8-flash"
+    for sent in (primary, fallback):
+        assert sent["reasoning_effort"] == "none"
+        assert sent["tool_choice"] == "required"
+        assert sent["parallel_tool_calls"] is False
+
+
+def test_a_navigator_cannot_be_built_with_a_model_for_one_phase_only() -> None:
+    with pytest.raises(KeyError):
+        NavigatorAgent(spec=sample_spec(), llm_models={"menu": MagicMock(spec=llm.LLM)})
 
 
 async def test_the_queue_hands_off_with_the_opening() -> None:
