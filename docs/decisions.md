@@ -510,9 +510,10 @@ year (topic 5) and the reimbursement basis (topic 16) no longer say to ask again
 when a reply names no kind of year or still gives no basis: "Reading the line"
 says it for every topic. These stay:
 
-- Topic 13, a copay the member is not paying because an accumulator is met is
-  still a copay. It defines the skip condition ("skip it where there is no
-  copay"), and Sol needs it.
+- Topic 13, a met out-of-pocket maximum or other accumulator stops the member
+  paying a copay, not the copay itself. It defines the skip condition ("skip it
+  where there is no copay"). Sol needed the earlier sentence (the table below);
+  the current one is measured against it further down.
 - Topic 14, a met deductible is still a deductible. Like topic 13, it defines a
   skip condition, which "Reading the line" does not cover. No test here could
   fail without it, so whether Sol needs it is unmeasured.
@@ -538,7 +539,7 @@ gave them, so they are cleaner than speech recognition delivers.
 |---|---|---|---|---|---|
 | 5. Benefit year naming no kind | 10/10 | 20/20 | 40/40 | 36/40 | removed |
 | 16. Reimbursement still without a basis | 10/10 | 20/20 | 10/10 | 4/10 | removed |
-| 13. Copay not paid while an accumulator is met | 10/10 | 0/10 | 0/10 | 0/10 | kept |
+| 13. Copay not paid while an accumulator is met (earlier sentence) | 10/10 | 0/10 | 0/10 | 0/10 | kept |
 | 14. Met deductible | 10/10 | 10/10 | 10/10 | 10/10 | kept, no test |
 | 15. Review with no visit number | 9/10 | 10/10 | 10/10 | 10/10 | kept, no test |
 | 11. Volunteered visit limit | 10/10 | 9/10 | 3/10 | 0/10 | kept |
@@ -558,6 +559,54 @@ amount, and every model still asked. It was left out, since it cannot fail. The
 topic-15 test failed once, on the grader. The topic-11 test's failure on Sol was
 a question clarifying a garbled telehealth answer, which the test accepts.
 On the final prompt, Sol passed all four tests 10 of 10.
+
+On 2026-12-07 the copay test failed 5 of 20 on main and twice in a row in CI.
+Its replay did not say what the agent says: the scripted in-network copay
+question ("And in network, does the ten dollar copay count toward the
+out-of-pocket maximum?") kept the "And" of a cut out-of-network question and
+named no places. Right after the out-of-pocket answer, Sol asked the in-network
+copay first in 12 of 12 runs, always for both office and telehealth. With that
+question replayed, Sol went on to the deductible in 16 of 20 runs, as if the met
+maximum meant the out-of-network benefit had no copay, and the test passed 1 of
+10. The replay now uses the agent's own question.
+
+Topic 13 now says a met out-of-pocket maximum or other accumulator stops the
+member paying a copay, not the copay itself, and when they pay none for that
+reason and have not given its amount, to ask whether the benefit has a copay,
+then, on the next turn, whether it counts. Measured on the all-topics call
+with both accumulators met:
+
+| Out-of-network copay answer | Agent's next question | Main | New |
+|---|---|---|---|
+| None right now, maximum met | out-of-network copay | 4/20 | 10/10 |
+| A ten dollar copay, nothing paid now, maximum met | whether that copay counts, without asking if there is one | 10/10 | 10/10 |
+| No copay, just coinsurance, maximum met anyway | the deductible | 10/10 | 10/10 |
+
+After the out-of-pocket answer, the new prompt asked the in-network copay first,
+in the replayed wording, 8 of 10 times when the out-of-network copay is not paid
+now and 10 of 10 when there is none; the other 2 asked the out-of-network copay
+first. A test of the no-copay case could not fail on main, on an earlier wording
+or on the final one, so it is left out. Wordings dropped: naming the
+out-of-pocket maximum or deductible in the old sentence, 16 of 20; "skip only
+where the benefit has no copay", which passed 20 of 20 but ruled out skipping a
+copay they had already answered or one whose out-of-pocket maximum does not
+apply; and "ask whether the benefit has a copay and whether it counts", which
+put both in one question once in 20 runs. The test passed 20 of 20 on the
+final wording.
+
+The test's intent also names asking what copay applies before the maximum is
+met, a wording Sol uses for the same question that the grader once failed. On
+main's prompt the test still failed 9 of 10, each time on the deductible.
+
+One rule for every met accumulator, in the Workflow paragraph in place of the
+topic 13 and 14 clauses, passed each row 10 of 10 but cost
+`test_garbled_answer_is_clarified_before_closing`: 11 of 20, mostly asking the
+closing question, against 20 of 20 on main's prompt and on this one. Writing
+"the member" for "they" in topic 13's clause moved nothing beyond noise (the
+test 19 of 20, the grader again), so it was not taken.
+
+Gemini 3.8 Flash, the fallback, went on to the deductible in the copay test 10 of
+10 on main's prompt and on this one.
 
 "Reading the line" also covers a reply garbled on its own turn. When the closing
 started missing the garbled out-of-pocket answer on 2026-12-01 (see Benefit

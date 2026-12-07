@@ -127,8 +127,8 @@ async def test_copay_not_paid_after_a_met_maximum_is_still_asked(
         ("user", AETNA_ALL_TOPICS_OOP_CLEAR),
         (
             "assistant",
-            "And in network, does the ten dollar copay count toward the "
-            "out-of-pocket maximum?",
+            "Does the ten dollar in-network copay count toward the out-of-pocket "
+            "maximum for both office and telehealth visits?",
         ),
     ]
     result = await _next_turn(
@@ -142,8 +142,9 @@ async def test_copay_not_paid_after_a_met_maximum_is_still_asked(
         judge_llm,
         intent=(
             "Stays on the out-of-network copay: asks whether the benefit has a "
-            "copay even though the member is not paying one now, or whether that "
-            "copay counts toward the out-of-pocket maximum, in any wording; a "
+            "copay even though the member is not paying one now, or what copay "
+            "applies when the out-of-pocket maximum has not been met, or whether "
+            "that copay counts toward the out-of-pocket maximum, in any wording; a "
             "brief acknowledgment may come first. Going on to the deductible, a "
             "medical-necessity review or reimbursement does not count." + NOT_CLOSING
         ),

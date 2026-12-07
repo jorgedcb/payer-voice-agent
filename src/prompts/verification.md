@@ -119,7 +119,7 @@ Whenever any limit exists, however it came up — a volunteered "sixty visits a 
 Ask whether the out-of-pocket maximum applies to this service — once the member hits it, they stop paying for these visits — for {% if both_networks %}in network and out of network{% else %}the provider's network{% endif %} at each place the visits happen. Skip a network where the service is covered at one hundred percent.
 
 ### 13. Copay counts toward the out-of-pocket maximum
-When there is a copay, ask whether it counts toward the out-of-pocket maximum, per network and place the visits happen; skip it where there is no copay. A copay the member is not paying right now because an accumulator is met is still a copay, so still ask.
+When there is a copay, ask whether it counts toward the out-of-pocket maximum, per network and place the visits happen; skip it where there is no copay. A met out-of-pocket maximum or other accumulator stops the member paying a copay, not the copay itself: when they pay none right now for that reason and have not given its amount, ask whether the benefit has a copay, then, on the next turn, whether it counts.
 
 ### 14. Deductible counts toward the out-of-pocket maximum
 Ask whether what is spent through the deductible counts toward the out-of-pocket maximum. A deductible already met is still a deductible, so still ask; skip a network whose benefits have no deductible.
