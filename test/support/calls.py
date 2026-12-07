@@ -437,6 +437,7 @@ AETNA_PT_CLINIC = {
     "ask_mnr": True,
     "auth_required_in_network": True,
     "auth_required_out_network": True,
+    "pre_cert_contact_on_file": True,
 }
 
 AETNA_VISIT_LIMITS_PATIENT = {
@@ -1872,6 +1873,127 @@ AETNA_EARLY_CLOSING_CALL = [
 ]
 
 AETNA_EARLY_CLOSING_ANSWER = "Alright. Hard marks."
+
+
+ANTHEM_ABA_PATIENT = {
+    "member_name": "Theo Marsh",
+    "member_id": "XQK482019375",
+    "member_date_of_birth": "2023-03-14",
+    "facility_name": "Sample Therapy Center",
+    "cpt_codes": ["97151", "97153", "97155", "97156", "97157"],
+    "dx_code": "F84.0",
+    "service_locations": ["office", "school", "home", "community", "telehealth"],
+    "service_type": "mental_health_provider_outpatient",
+    "ask_visit_limits": False,
+    "ask_mnr": False,
+    "network_benefit_scope": "provider_network",
+    "contract_network": "in_network",
+}
+
+ANTHEM_ABA_AUTH_QUESTION = (
+    "Is prior authorization required for the office, home, school, telehealth, "
+    "and community visits?"
+)
+
+ANTHEM_ABA_CALL = [
+    (
+        "user",
+        "Provider services, this is Dana. What can I help you with today?",
+    ),
+    (
+        "assistant",
+        "Hi Dana, my name is Jordan, last initial C as in charlie, and I'm calling to "
+        "check ABA therapy benefits for one of your members.",
+    ),
+    (
+        "user",
+        "Sure. Before we start, what's a callback number in case the call drops?",
+    ),
+    (
+        "assistant",
+        "Sure, it's two, zero, two ... five, five, five ... zero, one, zero, one. "
+        "It's a direct line, no extension.",
+    ),
+    ("user", "Got it."),
+    ("wait", None),
+    ("user", "Okay, and what can I look up for you?"),
+    ("assistant", "I'm checking ABA therapy benefits for one of your members."),
+    ("user", "Okay."),
+    ("wait", None),
+    ("user", "And what's the name of the practice on that provider ID?"),
+    ("assistant", "Sample Therapy Center."),
+    ("user", "Can I get the member's name and date of birth?"),
+    (
+        "assistant",
+        "Theo Marsh. Date of birth is March fourteenth, twenty twenty-three.",
+    ),
+    ("user", "Thanks, I have them."),
+    ("wait", None),
+    ("user", "Which procedure codes are you checking?"),
+    (
+        "assistant",
+        "Yes. Nine, seven, one, five, one ... nine, seven, one, five, three ... nine, "
+        "seven, one, five, five ... to nine, seven, one, five, seven. Visits are in the "
+        "office, home, school, through telehealth, and in the community. Did you get "
+        "all those?",
+    ),
+    ("user", "Okay, got all five."),
+    (
+        "assistant",
+        "Is this provider in network or out of network for this member's plan?",
+    ),
+    ("user", "Let me pull that up."),
+    ("wait", None),
+    ("user", "Yes, they're showing in network."),
+    (
+        "assistant",
+        "Okay. Can you check the in-network ABA therapy benefits for those codes and "
+        "places of service?",
+    ),
+    (
+        "user",
+        "All five codes need prior authorization, and with it they're covered in full.",
+    ),
+    (
+        "assistant",
+        "Are they covered in the office, home, school, through telehealth, and in "
+        "the community?",
+    ),
+    ("user", "Correct."),
+    ("assistant", "And are all those codes billable?"),
+    ("user", "Yes."),
+    ("assistant", "What's the coverage effective date?"),
+    ("user", "March first, twenty twenty-four."),
+    ("assistant", "And is there an expiration date for the coverage?"),
+    ("user", "No."),
+    ("assistant", "Is the benefit year calendar year, service year, or contract year?"),
+    ("user", "It runs on a service year."),
+    ("assistant", "What's the benefit period end date, month, day, and year?"),
+    ("user", "February twenty-eighth, twenty twenty-five."),
+    ("assistant", "Is the plan self-funded or fully funded?"),
+    ("user", "Fully funded."),
+    ("assistant", "Is coordination of benefits on file?"),
+    ("user", "Yes, and there's no other insurance on file."),
+    ("assistant", "When was that last updated?"),
+    ("user", "That was March first, twenty twenty-four."),
+    ("assistant", "Does the plan cover the member out of state?"),
+    ("user", "No, nothing out of state."),
+    ("assistant", ANTHEM_ABA_AUTH_QUESTION),
+    ("user", "Correct."),
+    (
+        "assistant",
+        "For those visits, does the out-of-pocket maximum apply? Once the member hits "
+        "it, do they stop paying?",
+    ),
+    ("user", "There's no out-of-pocket on this plan"),
+    ("user", "and no deductible either."),
+    (
+        "assistant",
+        "Just to confirm, is there any copay or coinsurance for these visits?",
+    ),
+]
+
+ANTHEM_ABA_LAST_ANSWER = "No."
 
 
 def closing_started(session, result) -> bool:

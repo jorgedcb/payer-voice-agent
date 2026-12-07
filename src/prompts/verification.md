@@ -83,8 +83,12 @@ Ask whether COB is on file. If it is, ask for the last update date, whether ther
 ### 8. Out-of-state coverage
 Ask whether the plan covers the member out of state.
 
-{% if auth_required_in_network is none or auth_required_out_network is none -%}
+{% set auth_unknown = auth_required_in_network is none or auth_required_out_network is none -%}
+{% set auth_on_file = auth_required_in_network or auth_required_out_network -%}
+{% set ask_auth_contact = not pre_cert_contact_on_file and (auth_unknown or auth_on_file) -%}
+{% if auth_unknown or ask_auth_contact -%}
 ### 9. Prior authorization
+{% if auth_unknown -%}
 {% if both_networks -%}
 {% if auth_required_in_network is none -%}
 Ask whether prior authorization is required in network, for every place the visits happen.
@@ -93,16 +97,29 @@ Ask whether prior authorization is required in network, for every place the visi
 Ask whether prior authorization is required out of network, for every place the visits happen.
 {% endif -%}
 {% if (auth_required_in_network is none) != (auth_required_out_network is none) -%}
-The other network's requirement is already on file; this topic is complete once the question above is answered.
+The other network's requirement is already on file; do not ask about it.
 {% endif -%}
 {% else -%}
 Ask whether prior authorization is required for this provider's network, for every place the visits happen.
 {% if auth_required_in_network is not none -%}
-The in-network requirement is already on file: if the provider is in network, skip this topic.
+The in-network requirement is already on file: if the provider is in network, do not ask it.
 {% endif -%}
 {% if auth_required_out_network is not none -%}
-The out-of-network requirement is already on file: if the provider is out of network, skip this topic.
+The out-of-network requirement is already on file: if the provider is out of network, do not ask it.
 {% endif -%}
+{% endif -%}
+{% endif -%}
+{% if not auth_unknown -%}
+Our records already show whether prior authorization is required for both networks: do not ask it.
+{% endif -%}
+{% if auth_required_in_network -%}
+Our records show prior authorization is required in network{% if not both_networks %}, which applies only if the provider is in network{% endif %}.
+{% endif -%}
+{% if auth_required_out_network -%}
+Our records show prior authorization is required out of network{% if not both_networks %}, which applies only if the provider is out of network{% endif %}.
+{% endif -%}
+{% if ask_auth_contact -%}
+When prior authorization is required for these visits{% if not both_networks %} in this provider's network{% endif %}, whether they say so here, said it earlier in the call, or our records show it, ask where it is requested: the phone number of the department that handles prior authorizations. Ask it when you reach this topic, or right after they answer the requirement here, not while an earlier topic is still open. If they say it is requested by fax or through a portal instead, take that. A number they already gave in this call answers it; one they say they cannot give is their answer. Until one of those, this topic is still open, even once the requirement itself is answered. When no prior authorization is required, do not ask.
 {% endif -%}
 {% endif %}
 

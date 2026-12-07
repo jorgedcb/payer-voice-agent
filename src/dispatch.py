@@ -43,6 +43,7 @@ class CallSpec(BaseModel):
     ask_mnr: bool
     auth_required_in_network: bool | None = None
     auth_required_out_network: bool | None = None
+    pre_cert_contact_on_file: bool = False
     network_benefit_scope: Literal["both_networks", "provider_network"] = (
         "both_networks"
     )
