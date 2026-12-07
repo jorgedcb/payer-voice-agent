@@ -73,6 +73,10 @@ def instructions(name: str, spec: CallSpec, *, phase: Phase = "menu") -> str:
     return _template(name).render(
         **spec.model_dump(),
         habilitative=spec.habilitative,
+        therapy_benefits=(
+            f"{'habilitative ' if spec.habilitative else ''}"
+            f"{service_label(spec.service_type)} benefits"
+        ),
         therapy_benefit=spec.therapy_benefit,
         phase=phase,
     )

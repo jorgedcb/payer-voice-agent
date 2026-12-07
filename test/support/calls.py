@@ -86,6 +86,15 @@ def handoff_opening(result) -> str:
     return json.loads(call.event().item.arguments)["opening"]
 
 
+def spoken_opening(result, *, handoff_to):
+    opening = handoff_opening(result)
+    result.expect.next_event().is_function_call_output()
+    result.expect.next_event().is_agent_handoff(new_agent_type=handoff_to)
+    spoken = result.expect.next_event().is_message(role="assistant")
+    assert spoken.event().item.text_content == opening
+    return spoken
+
+
 def turn_settings(session):
     activity = session.current_agent._get_activity_or_raise()
     return activity.endpointing_opts, activity.preemptive_generation_opts["enabled"]
