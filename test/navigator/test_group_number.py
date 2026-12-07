@@ -3,6 +3,7 @@ import re
 import pytest
 from support.calls import replay, show_response
 from support.navigator import (
+    asks_for_a_person,
     assert_waited,
     characters,
     hears,
@@ -234,6 +235,25 @@ async def test_a_queue_choice_to_keep_holding_is_taken_again(
 
     assert keyed(result) in ("", "1"), f"left the queue: {presses(result)}"
     assert not spoken(result), f"spoke to the queue: {spoken(result)!r}"
+
+
+async def test_a_member_id_not_found_three_times_is_given_up_for_a_representative(
+    session, start_navigator
+) -> None:
+    not_found = "I couldn't find that member ID. Please enter the member ID."
+    navigator = await start_navigator(**PATIENT | {"member_id": "812583945"})
+    history = [("user", "Please enter the member ID.")]
+    history += [("send_dtmf_events", "812583945"), ("user", not_found)]
+    history += [("send_dtmf_events", "812583945"), ("user", not_found)]
+    history += [("speak", "8 1 2 5 8 3 9 4 5")]
+    await replay(navigator, history)
+
+    result = await hears(session, not_found, forbid=("end_call",))
+    show_response(not_found, result)
+
+    assert asks_for_a_person(result), (
+        f"kept giving a value the line never took: {spoken(result)!r} {presses(result)}"
+    )
 
 
 async def test_a_member_id_not_found_twice_is_not_swapped_for_another_value(

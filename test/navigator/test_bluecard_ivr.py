@@ -7,9 +7,11 @@ from support.navigator import (
     asks_for_a_person_or_says_why,
     assert_moved_to_the_queue,
     assert_waited,
+    characters,
     confirms,
     gives,
     hears,
+    nato_only,
     presses,
     spoken,
     states_the_reason,
@@ -77,7 +79,7 @@ THROUGH_BLUECARD = [
     ("user", FEP_QUESTION),
     ("speak", "no"),
     ("user", PREFIX_QUESTION),
-    ("speak", "Z G P"),
+    ("speak", "Zulu Golf Papa"),
     ("user", "That was z g b. Is that correct?"),
     ("speak", "no"),
     (
@@ -94,6 +96,81 @@ THROUGH_BLUECARD = [
     ("user", REASON_MENU),
     ("speak", "benefit and eligibility"),
 ]
+
+
+TO_THE_PREFIX = [
+    ("user", BLUECARD_GREETING),
+    ("wait", None),
+    ("user", PROVIDER_QUESTION),
+    ("speak", "yes"),
+    ("user", FEP_QUESTION),
+    ("speak", "no"),
+]
+PREFIX_AGAIN = (
+    "Sorry. I didn't quite get that. You can tell me the letters or use the phonetic "
+    "alphabet, such as foxtrot Zulu Juliet four s c j. What are the first three "
+    "characters again?"
+)
+PREFIX_TRIES = {
+    "first": [],
+    "after-one-miss": [("user", PREFIX_QUESTION), ("speak", "Zulu Golf Papa")],
+    "after-two-misses": [
+        ("user", PREFIX_QUESTION),
+        ("speak", "Zulu Golf Papa"),
+        ("user", PREFIX_AGAIN),
+        ("speak", "Zulu Golf Papa"),
+    ],
+    "after-bare-letters-missed": [("user", PREFIX_QUESTION), ("speak", "Z G P")],
+}
+
+
+@pytest.mark.parametrize("tried", PREFIX_TRIES)
+async def test_the_prefix_is_said_as_nato_words_on_every_try(
+    session, start_navigator, tried
+) -> None:
+    navigator = await start_navigator(**PATIENT)
+    await replay(navigator, [*TO_THE_PREFIX, *PREFIX_TRIES[tried]])
+
+    question = PREFIX_QUESTION if tried == "first" else PREFIX_AGAIN
+    result = await hears(session, question, forbid=WITH_A_SYSTEM)
+    show_response(question, result)
+
+    said = spoken(result)
+    assert presses(result) == [], f"keyed the prefix: {presses(result)}"
+    assert not asks_for_a_person(result), f"asked for a person instead: {said!r}"
+    assert characters(said) == "ZGP", f"prefix not given: {said!r}"
+    assert nato_only(said), f"prefix not as NATO words alone: {said!r}"
+
+
+async def test_an_alphanumeric_prefix_says_its_digit_as_a_word(
+    session, start_navigator
+) -> None:
+    navigator = await start_navigator(**{**PATIENT, "member_id": "L6A604218375"})
+    await replay(navigator, TO_THE_PREFIX)
+
+    result = await hears(session, PREFIX_QUESTION, forbid=WITH_A_SYSTEM)
+    show_response(PREFIX_QUESTION, result)
+
+    said = spoken(result)
+    assert presses(result) == [], f"keyed the prefix: {presses(result)}"
+    assert characters(said) == "L6A", f"prefix not given: {said!r}"
+    assert nato_only(said), f"prefix not as NATO words alone: {said!r}"
+
+
+@pytest.mark.parametrize(
+    ("said", "only_words"),
+    [
+        ("Lima Six Alpha", True),
+        ("Lima 6 Alpha", False),
+        ("L, Lima. 6. A, Alpha.", False),
+        ("L as in Lima", False),
+        ("Zulu Golf Papa", True),
+    ],
+)
+def test_a_prefix_is_nato_words_only_when_every_letter_and_digit_is_a_word(
+    said: str, only_words: bool
+) -> None:
+    assert nato_only(said) is only_words
 
 
 def into_the_plan(phase: str, *after) -> list:

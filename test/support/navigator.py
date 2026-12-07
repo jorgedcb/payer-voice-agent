@@ -107,6 +107,29 @@ _NATO_LETTER |= {"JULIET": "J", "XRAY": "X"}
 _JOINERS = {"AS", "IN", "FOR", "LIKE"}
 
 
+def nato_only(text: str) -> bool:
+    words = re.findall(r"[A-Z]+|\d+", text.upper().replace("-", ""))
+    return bool(words) and all(
+        word in _NATO_LETTER or word in _SPOKEN_DIGITS for word in words
+    )
+
+
+_SPOKEN_DIGITS = {
+    "ZERO",
+    "OH",
+    "ONE",
+    "TWO",
+    "THREE",
+    "FOUR",
+    "FIVE",
+    "SIX",
+    "SEVEN",
+    "EIGHT",
+    "NINE",
+    "NINER",
+}
+
+
 def characters(text: str) -> str:
     out: list[str] = []
     joined = False
