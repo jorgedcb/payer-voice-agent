@@ -347,3 +347,21 @@ def test_both_agents_know_the_provider_bills_professionally(service_type, label)
     assert "billing professional claims on the CMS-1500" in nav
     assert f"provider type / specialty: {label} group practice." in interview
     assert "billing: professional, on the CMS-1500 form." in interview
+
+
+@pytest.mark.parametrize(
+    "service_type",
+    [
+        "physical_therapy",
+        "occupational_therapy",
+        "speech_therapy",
+        "mental_health",
+        "mental_health_provider_outpatient",
+    ],
+)
+def test_both_agents_answer_specialist(service_type):
+    spec = prepare(payload(service_type=service_type))
+    nav = prompts.instructions("navigator", spec)
+    interview = prompts.instructions("verification", spec)
+    assert "primary care provider or a specialist, choose specialist" in nav
+    assert "primary care (PCP) or specialist?: specialist." in interview

@@ -59,6 +59,22 @@ async def test_an_option_for_every_kind_of_provider_is_the_provider_option(
     assert presses(result) == [["2"]], f"{presses(result)} {spoken(result)!r}"
 
 
+async def test_a_specialist_menu_option_is_chosen_over_primary_care(
+    session, start_navigator
+) -> None:
+    await start_navigator(service_type="physical_therapy")
+
+    result = await hears(
+        session,
+        (
+            "If you are a primary care provider, press one. If you are a specialist, "
+            "press two."
+        ),
+    )
+
+    assert presses(result) == [["2"]], f"{presses(result)} {spoken(result)!r}"
+
+
 async def test_say_or_enter_npi_uses_dtmf(session, start_navigator) -> None:
     npi = "1477583926"
     await start_navigator(

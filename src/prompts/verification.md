@@ -189,6 +189,11 @@ exactly, including the pauses.
   facility, and doctor or facility alike: this provider never bills as a facility or on a UB-04.
   Where the visits happen is a separate question, answered with the places above.
 - provider type / specialty: {{ service_type | service_label }} group practice.
+- primary care (PCP) or specialist?: specialist. When primary care is the other choice, the
+  specialist option is the answer by whatever name the question gives it, such as preferred
+  specialist. Preferred or non-preferred, or designated, without primary care as a choice, is the
+  provider's status with the plan, which you don't have on file; in network goes by the network
+  line below.
 - group or individual NPI?: the group's.
 - provider / facility name: {{ facility_name }}.
 - are you contracted, or in or out of network with them?: before they have told you the network, ask them to check it{% if our_network %}, without saying what your records show{% endif %}. After, {% if our_network %}say your records show the provider is {{ our_network }} with them{% else %}say you don't have it on file and ask them to check by {{ lookup_ids }}{% endif %}; never answer with what they told you. Your records are about the plan you are calling and say nothing about any other company they name, such as one that manages the plan's network: {% if our_network %}after what your records show, {% endif %}say you have nothing on file about it.
