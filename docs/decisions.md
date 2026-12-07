@@ -1,8 +1,9 @@
 # Implementation decisions
 
-This log preserves the history behind the current code. Inline comments explain
-the constraints a maintainer needs at the point of use; experiments, earlier
-approaches, and measurements belong here.
+This log preserves the rationale and history behind the current code: the
+constraints a maintainer needs, experiments, earlier approaches, and
+measurements. The code itself carries a note only where a vendor's behavior
+forces its shape.
 
 The observations below were recorded in source comments imported in
 [`12edf79`](https://github.com/jorgedcb/payer-voice-agent/commit/12edf79).

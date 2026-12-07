@@ -33,15 +33,16 @@ The worker also records room audio to S3 through LiveKit Egress
 (`src/recording.py`) and saves the native session report, stamped with when the
 payer answered and what the closing confirmed (`src/report.py`). The report
 leaves out the events that repeat what it already holds: the running usage
-total the SDK records about once a second, and copies of chat history items. A backend owns
+total the SDK records about once a second, and copies of chat history items
+and of the tool calls among them. A backend owns
 everything after that: reading the report, extracting the benefits, and
 deciding what to do with them.
 
 ## Design notes worth reading
 
-The [decision log](docs/decisions.md) records implementation history, earlier
-measurements, and the unverified BVCTelephony comparison. Inline comments explain
-the current rationale.
+The [decision log](docs/decisions.md) records the rationale for the current
+code, its implementation history, earlier measurements, and the unverified
+BVCTelephony comparison.
 
 - **Identifiers are spoken as words with pauses**, not as digit strings
   (`src/prompts/formatting.py`). "1234567893" becomes "one, two, three ...
