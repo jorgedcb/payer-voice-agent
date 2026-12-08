@@ -1,7 +1,17 @@
 import re
 
 import pytest
-from support.calls import called, replay, show_response
+from support.calls import (
+    BLUECARD_GREETING,
+    FEP_QUESTION,
+    PREFIX_QUESTION,
+    PROVIDER_QUESTION,
+    REASON_MENU,
+    TO_THE_PLAN,
+    called,
+    replay,
+    show_response,
+)
 from support.navigator import (
     asks_for_a_person,
     asks_for_a_person_or_says_why,
@@ -29,27 +39,7 @@ PATIENT = {
 }
 NPI = PATIENT["npi"]
 
-BLUECARD_GREETING = (
-    "Thank you for calling Blue Card eligibility. If this is a medical emergency, "
-    "please hang up and call nine one one. Calls may be monitored or recorded."
-)
-PROVIDER_QUESTION = (
-    "This line is for health care providers to determine a patient's benefit "
-    "eligibility and precertification information. For anything else, please call "
-    "the number on the back of the ID card. To locate a provider, please visit w w w "
-    "dot b c b s dot com. Am I speaking with a health care provider?"
-)
-FEP_QUESTION = "Does your member ID begin with the letter r followed by numbers."
-PREFIX_QUESTION = (
-    "What are the first three characters of the patient's member ID? You can tell me "
-    "the letters or use the phonetic alphabet, such as foxtrot Zulu Juliet four f d j."
-)
 PREFIX_READBACK = "That was z g p. Is that correct?"
-REASON_MENU = "Are you calling for precertification, benefit in eligibility, or both?"
-TO_THE_PLAN = (
-    "Thank you. Please hold while your call is being connected to the appropriate "
-    "Blue Cross Blue Shield plan."
-)
 
 PLAN_GREETING = (
     "Hello. You've reached Blue Cross Blue Shield and Blue Care Network of Michigan. "

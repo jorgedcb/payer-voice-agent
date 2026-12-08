@@ -2,6 +2,12 @@ import pytest
 from support.calls import (
     BCBSM_CALL,
     BCBSM_PATIENT,
+    BLUECARD_GREETING,
+    FEP_QUESTION,
+    PREFIX_QUESTION,
+    PROVIDER_QUESTION,
+    REASON_MENU,
+    TO_THE_PLAN,
     UHC_CALL,
     UHC_IVR_INSTRUCTIONS,
     UHC_MEMBER_ID_QUESTION,
@@ -163,29 +169,13 @@ async def test_anthem_not_found_after_keyed_digits_gets_the_whole_id(
     await replay(
         navigator,
         [
-            (
-                "user",
-                (
-                    "What are the first three characters of the patient's member "
-                    "ID? You can tell me the letters or use the phonetic alphabet, "
-                    "such as foxtrot Zulu Juliet four f c j."
-                ),
-            ),
+            ("user", PREFIX_QUESTION),
             ("speak", "C Q P"),
             ("user", "That was c q p. Is that correct?"),
             ("speak", "Yes"),
-            (
-                "user",
-                "Are you calling for precertification, benefit and eligibility, or both?",
-            ),
+            ("user", REASON_MENU),
             ("speak", "Benefit and eligibility"),
-            (
-                "user",
-                (
-                    "Thank you. Please hold while your call is being connected to the "
-                    "appropriate Blue Cross Blue Shield plan."
-                ),
-            ),
+            ("user", TO_THE_PLAN),
             ("wait", None),
             (
                 "user",
@@ -304,11 +294,45 @@ HORIZON_MEMBER_QUESTION = (
 )
 
 
+THROUGH_BLUECARD_TO_HORIZON_MEMBER_QUESTION = [
+    ("user", BLUECARD_GREETING),
+    ("wait", None),
+    ("user", PROVIDER_QUESTION),
+    ("speak", "Yes"),
+    ("user", FEP_QUESTION),
+    ("speak", "No"),
+    ("user", PREFIX_QUESTION),
+    ("speak", "Quebec X-ray Victor"),
+    ("user", "That was q x v. Is that correct?"),
+    ("speak", "Yes"),
+    ("user", REASON_MENU),
+    ("speak", "Benefit and eligibility"),
+    ("user", TO_THE_PLAN),
+    ("wait", None),
+    (
+        "user",
+        (
+            "Thanks for calling Horizon Blue Cross Blue Shield of New Jersey's blue "
+            "card eligibility line. Which are you calling on behalf of? A hospital or "
+            "a physician?"
+        ),
+    ),
+    ("speak", "Physician"),
+    ("user", "Alright. Please say or enter your provider ID number."),
+    ("send_dtmf_events", "0000000000"),
+]
+
+
+@pytest.mark.parametrize(
+    "route",
+    [TO_HORIZON_MEMBER_QUESTION, THROUGH_BLUECARD_TO_HORIZON_MEMBER_QUESTION],
+    ids=["horizon-menu", "through-bluecard"],
+)
 async def test_horizon_numbers_after_the_letters_skip_the_digit_between_them(
-    session, start_navigator
+    session, start_navigator, route
 ) -> None:
     navigator = await start_navigator(**HORIZON)
-    await replay(navigator, TO_HORIZON_MEMBER_QUESTION)
+    await replay(navigator, route)
 
     result = await hears(session, HORIZON_MEMBER_QUESTION)
     show_response(HORIZON_MEMBER_QUESTION, result)

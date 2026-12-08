@@ -322,7 +322,10 @@ the whole ID once a line that asked for the member ID itself shows it needs
 the letters: it asks for the ID including its letters, reads the ID back
 without them, or finds no member after the keyed digits. A line that asks for
 the numbers alone or the numeric portion keeps getting them keyed, and its
-read-back of those digits is confirmed. A question about part of the ID gets
+read-back of those digits is confirmed. Asked for the numbers after the
+letters of an ID that starts with letters, one digit and more letters, as
+Horizon's BlueCard IDs do, the navigator keys only the digits after the second
+group of letters. A question about part of the ID gets
 only that part. The same rule covers a group number. The ID is said from
 THIS CALL one character at a time, each letter as its NATO word.
 
@@ -347,6 +350,27 @@ keyed in 20 of 20 replays. Without it, and with the rule asking for one
 character at a time in NATO words, that turn failed 2 of 40, and every other
 member-ID and group-number turn, the inner-letter one among them, passed 20
 of 20.
+
+Later in December 2026 that Horizon turn failed 17 of 30 replays on
+Horizon's own menu and 4 of 30 replayed through BlueCard, the way Blue
+members' calls now reach Horizon. A 2026-12-07 call came that way, and the
+line accepted the digits after the second group of letters. Every miss keyed
+the digit between the two groups of letters or said the ID: the rule called a
+keyed ID without its letters "just" what a line asking for the numbers wanted,
+so "the numbers after the letters" read as every digit. A rule for that ID
+shape passed 30 of 30 on each route, and the rest of the member-ID,
+group-number, keypad and BlueCard tests passed 379 of 380.
+
+The rule is limited to that ID shape because wording that teaches Horizon's
+reading carries over to other questions. Main's prompt keyed every digit in 30
+of 30 replays of each of two synthetic questions: the numbers after the
+letters of an ID with a letter among its digits (`QKT604W18375`), and the
+numeric portion of a Horizon-shaped ID. With the rule, it keyed only the
+digits after the last letter in 30 of 30 of each. A wider rule ("the
+digits after the value's last letter") did the same in 29 of 30 and 18 of 30,
+and it gives nothing for a value that ends in a letter. No real call has asked
+either question, so which answer those lines want is unknown, and no test
+asserts it.
 
 The spelled-out form first used bare letters and was switched to NATO words,
 as BlueCard's and Anthem's systems ask for them. On real calls bare letters

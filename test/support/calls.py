@@ -3,6 +3,27 @@ import re
 
 from livekit.agents import ChatContext, llm
 
+BLUECARD_GREETING = (
+    "Thank you for calling Blue Card eligibility. If this is a medical emergency, "
+    "please hang up and call nine one one. Calls may be monitored or recorded."
+)
+PROVIDER_QUESTION = (
+    "This line is for health care providers to determine a patient's benefit "
+    "eligibility and pre certification information. For anything else, please call "
+    "the number on the back of the ID card. To locate a provider, please visit w w w "
+    "dot b c b s dot com. Am I speaking with a health care provider?"
+)
+FEP_QUESTION = "Does your member ID begin with the letter r followed by numbers."
+PREFIX_QUESTION = (
+    "What are the first three characters of the patient's member ID? You can tell me "
+    "the letters or use the phonetic alphabet, such as foxtrot Zulu Juliet four f c j."
+)
+REASON_MENU = "Are you calling for precertification, benefit in eligibility, or both?"
+TO_THE_PLAN = (
+    "Thank you. Please hold while your call is being connected to the appropriate "
+    "Blue Cross Blue Shield plan."
+)
+
 
 def called(result, name: str) -> bool:
     return any(
