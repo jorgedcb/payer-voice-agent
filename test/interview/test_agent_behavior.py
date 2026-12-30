@@ -4,7 +4,7 @@ from support.calls import replay, show_response
 
 @pytest.mark.asyncio
 async def test_assistant_greeting(session, start_assistant, judge_llm) -> None:
-    await start_assistant(caller_first_name="Annie", caller_last_initial="S")
+    await start_assistant(caller_first_name="Mike", caller_last_initial="S")
 
     result = await session.run(
         user_input="Good afternoon. Thank you for calling ATMA. This is Alice I'll be your customer advocate for today. How may I help you?"
@@ -32,7 +32,7 @@ async def test_cpt_codes_turn_leaves_the_representative_something_to_do(
     session, start_assistant, judge_llm
 ) -> None:
     agent = await start_assistant(
-        caller_first_name="Annie",
+        caller_first_name="Mike",
         caller_last_initial="S",
         service_type="physical_therapy",
         cpt_codes=["97110", "97112", "97116"],
@@ -59,9 +59,8 @@ async def test_cpt_codes_turn_leaves_the_representative_something_to_do(
     await spoken.judge(
         judge_llm,
         intent=(
-            "Gives the CPT codes 97110, 97112 and 97116 with digits spoken as "
-            "words (a spoken range such as 'nine, seven, one, one, zero to nine, "
-            "seven, one, one, six' is acceptable) and says the visits are in the "
+            "Gives the CPT codes 97110, 97112 and 97116 as three separate codes, "
+            "never as a range such as '97110 to 97116', and says the visits are in the "
             "office, in any natural phrasing ('in the office', 'the place of service "
             "is office'), never the plural 'the places of service are office'. The "
             "closing question, if any, is "

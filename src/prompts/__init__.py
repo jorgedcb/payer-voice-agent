@@ -9,15 +9,15 @@ from jinja2 import Environment, StrictUndefined
 from dispatch import CallSpec
 
 from .formatting import (
-    nato_spell,
+    IMAGING_SERVICE_TYPES,
+    digits,
+    phone_digits,
+    provider_specialty,
     service_label,
-    speak_code,
     speak_cpt_codes,
     speak_date,
-    speak_npi,
-    speak_phone,
     speak_places,
-    speak_tax_id,
+    spell,
     us_date,
 )
 
@@ -40,15 +40,14 @@ DISCLOSURE = (
 _env = Environment(undefined=StrictUndefined, keep_trailing_newline=True)
 
 _env.filters.update(
-    nato_spell=nato_spell,
-    speak_code=speak_code,
+    digits=digits,
+    phone_digits=phone_digits,
+    spell=spell,
     speak_date=speak_date,
     speak_cpt_codes=speak_cpt_codes,
-    speak_npi=speak_npi,
-    speak_phone=speak_phone,
-    speak_tax_id=speak_tax_id,
     speak_places=speak_places,
     service_label=service_label,
+    provider_specialty=provider_specialty,
     us_date=us_date,
 )
 _env.globals.update(disclosure=DISCLOSURE)
@@ -78,5 +77,6 @@ def instructions(name: str, spec: CallSpec, *, phase: Phase = "menu") -> str:
             f"{service_label(spec.service_type)} benefits"
         ),
         therapy_benefit=spec.therapy_benefit,
+        imaging=spec.service_type in IMAGING_SERVICE_TYPES,
         phase=phase,
     )

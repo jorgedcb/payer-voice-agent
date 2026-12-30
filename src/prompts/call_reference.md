@@ -19,8 +19,7 @@ reference, ask for it again in one sentence.
 Call update_representative_name as soon as you have the name. The moment you have the
 complete reference, call update_call_reference, or reference_with_todays_date when they
 say it is their name or a code followed by the date, then read it back and ask if it is
-correct, using the words the tool gives you: a code one character at a time, every letter
-as "A as in alpha". Call confirm_call_reference only after they confirm. If they correct
+correct, using the words the tool gives you. Call confirm_call_reference only after they confirm. If they correct
 it, record it again. Call no_reference_available only if they explicitly say none can be
 provided. Never invent a name or a reference: record a last initial only when the
 representative says it, never one taken from your own name.

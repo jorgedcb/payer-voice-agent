@@ -1,17 +1,32 @@
+import asyncio
 import logging
 import re
 from dataclasses import asdict, dataclass
 from datetime import date
 from typing import Any, Literal
 
-from livekit.agents import Agent, RunContext, ToolError, function_tool, llm
+from livekit.agents import (
+    Agent,
+    RunContext,
+    StopResponse,
+    ToolError,
+    function_tool,
+    llm,
+)
 from livekit.agents.beta.tools import EndCallTool
 from livekit.agents.job import get_job_context
 
 from call_reference import CallReferenceResult, CallReferenceTask
 from dispatch import CallSpec
 from prompts import END_CALL_DESCRIPTION, call_date_today, instructions
-from prompts.formatting import speak_phone
+from prompts.formatting import phone_digits
+from takeover import (
+    CLOSING_PHASE,
+    INTERVIEW_PHASE,
+    announce_phase,
+    call_room,
+    person_taking_the_call,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -31,9 +46,7 @@ _US_PHONE = re.compile(r"[2-9][0-9]{2}[2-9][0-9]{6}")
 
 
 def _us_phone_digits(phone_number: str) -> str | None:
-    digits = re.sub(r"[^0-9]", "", phone_number)
-    if len(digits) == 11 and digits.startswith("1"):
-        digits = digits[1:]
+    digits = phone_digits(phone_number)
     return digits if _US_PHONE.fullmatch(digits) else None
 
 
@@ -78,6 +91,10 @@ class InterviewAgent(Agent):
     def redirect(self) -> Redirect | None:
         return self._redirect
 
+    @property
+    def closing(self) -> bool:
+        return self._closing or self._call_reference is not None
+
     @function_tool()
     async def wait(self) -> None:
         """Stay silent as the only action when the line needs no reply from you.
@@ -114,9 +131,7 @@ class InterviewAgent(Agent):
         )
         self._stamp_redirect(self._redirect)
         logger.info("Redirect number recorded")
-        return (
-            f'Recorded. Read it back: "That\'s {speak_phone(digits)}. Is that right?"'
-        )
+        return f'Recorded. Read it back: "That\'s {digits}. Is that right?"'
 
     @staticmethod
     def _stamp_redirect(redirect: Redirect) -> None:
@@ -134,15 +149,21 @@ class InterviewAgent(Agent):
                 representative refuses to help, cannot verify, or says the call
                 cannot go on.
         """
+        if not self.closing and person_taking_the_call(call_room()) is not None:
+            raise StopResponse()
         logger.info("end_call: %s", reason)
         if self._call_reference is None:
             if self._closing:
                 raise ToolError("The closing is already in progress.")
             self._closing = True
+            announcing = asyncio.create_task(announce_phase(CLOSING_PHASE))
             try:
                 self._call_reference = await self._collect_call_reference()
             finally:
+                await announcing
                 self._closing = False
+                if self._call_reference is None:
+                    await announce_phase(INTERVIEW_PHASE)
             self._stamp_report(self._call_reference, reason)
         return await self._end_call_tool._end_call(ctx)
 
@@ -166,5 +187,8 @@ class InterviewAgent(Agent):
         logger.info(
             "Interview entered; opening written at handoff: %s", bool(self._opening)
         )
+        if person_taking_the_call(call_room()) is not None:
+            return
         if self._opening:
             self.session.say(self._opening, add_to_chat_ctx=True)
+        await announce_phase(INTERVIEW_PHASE)

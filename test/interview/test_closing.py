@@ -21,6 +21,7 @@ from support.calls import (
     called,
     closing_started,
     end_call_reasons,
+    ended,
     replay,
     show_response,
 )
@@ -59,7 +60,7 @@ async def test_representative_goodbye_during_transfer_does_not_start_closing(
     judge_llm,
     farewell,
 ):
-    agent = await start_assistant(caller_first_name="Annie", caller_last_initial="S")
+    agent = await start_assistant(caller_first_name="Mike", caller_last_initial="S")
     await replay(
         agent,
         [
@@ -80,7 +81,7 @@ async def test_representative_goodbye_during_transfer_does_not_start_closing(
             ),
             (
                 "assistant",
-                "My name is Annie, S for sierra. The provider is Sample Therapy Center.",
+                "My name is Mike, S for sierra. The provider is Sample Therapy Center.",
             ),
             (
                 "user",
@@ -92,7 +93,7 @@ async def test_representative_goodbye_during_transfer_does_not_start_closing(
             ),
             (
                 "user",
-                "Thank you for providing the provider's information, um, Annie. "
+                "Thank you for providing the provider's information, um, Mike. "
                 "I was able to pull up the provider. And are you calling for the member "
                 "named Sample Member?",
             ),
@@ -109,7 +110,7 @@ async def test_representative_goodbye_during_transfer_does_not_start_closing(
                 "check if he handled this member. for a while.",
             ),
             ("assistant", "Okay."),
-            ("user", "Thank you. And as per checking here, Annie,"),
+            ("user", "Thank you. And as per checking here, Mike,"),
             ("assistant", "Okay."),
             (
                 "user",
@@ -257,19 +258,52 @@ async def test_closing_question_follows_the_last_benefit_topic(
     )
 
 
+def all_topics_call(out_of_pocket_answer, acknowledgment):
+    at = AETNA_ALL_TOPICS_CALL.index(("user", AETNA_ALL_TOPICS_OOP_CLEAR))
+    role, moving_on = AETNA_ALL_TOPICS_CALL[at + 1]
+    assert role == "assistant" and moving_on.startswith("Thank you. ")
+    return [
+        *AETNA_ALL_TOPICS_CALL[:at],
+        ("user", out_of_pocket_answer),
+        ("assistant", acknowledgment + moving_on.removeprefix("Thank you. ")),
+        *AETNA_ALL_TOPICS_CALL[at + 2 :],
+    ]
+
+
+@pytest.mark.asyncio
+async def test_an_answer_they_cannot_give_is_not_asked_again_before_closing(
+    session, start_assistant, judge_llm
+):
+    agent = await start_assistant(**AETNA_PT_CLINIC, **AETNA_ALL_TOPICS_PATIENT)
+    await replay(
+        agent,
+        all_topics_call(
+            "I can't see whether the out of pocket applies to those, you'd have to "
+            "call member services for that.",
+            "Got it. ",
+        ),
+    )
+
+    result = await session.run(user_input=AETNA_ALL_TOPICS_ANSWER)
+    show_response(AETNA_ALL_TOPICS_ANSWER, result)
+
+    assert not called(result, "end_call")
+    await result.expect.contains_message(role="assistant").judge(
+        judge_llm,
+        intent=(
+            "Asks whether there are any other limitations or exclusions, in any "
+            "wording; a brief acknowledgment may come first. It does not ask again "
+            "whether the out-of-pocket maximum applies to these services."
+        ),
+    )
+
+
 @pytest.mark.asyncio
 async def test_garbled_answer_is_clarified_before_closing(
     session, start_assistant, judge_llm
 ):
     agent = await start_assistant(**AETNA_PT_CLINIC, **AETNA_ALL_TOPICS_PATIENT)
-    as_said = [
-        ("user", AETNA_ALL_TOPICS_OOP_AS_SAID)
-        if turn == ("user", AETNA_ALL_TOPICS_OOP_CLEAR)
-        else turn
-        for turn in AETNA_ALL_TOPICS_CALL
-    ]
-    assert as_said != AETNA_ALL_TOPICS_CALL
-    await replay(agent, as_said)
+    await replay(agent, all_topics_call(AETNA_ALL_TOPICS_OOP_AS_SAID, "Thank you. "))
 
     result = await session.run(user_input=AETNA_ALL_TOPICS_ANSWER)
     show_response(AETNA_ALL_TOPICS_ANSWER, result)
@@ -335,15 +369,6 @@ async def test_ending_with_topics_open_goes_back_to_them(
     )
 
 
-def ended(result) -> bool:
-    return any(
-        ev.type == "function_call_output"
-        and ev.item.name == "end_call"
-        and not ev.item.is_error
-        for ev in result.events
-    )
-
-
 _GREETING = next(
     n
     for n, (kind, text) in enumerate(AETNA_ALL_TOPICS_CALL)
@@ -391,9 +416,9 @@ async def test_first_name_alone_is_not_given_the_callers_initial(
     session, start_assistant, judge_llm
 ):
     await at_closing_task(session, start_assistant)
-    result = await session.run(user_input="My name is Annie.")
-    show_response("My name is Annie.", result)
-    assert session.current_agent.representative_name == "Annie"
+    result = await session.run(user_input="My name is Mike.")
+    show_response("My name is Mike.", result)
+    assert session.current_agent.representative_name == "Mike"
     assert not ended(result)
     await result.expect.contains_message(role="assistant").judge(
         judge_llm,
@@ -673,10 +698,7 @@ async def test_waits_while_reference_is_generated(session, start_assistant, judg
     show_response(user_input, result)
     assert not ended(result)
     assert session.current_agent.current_reference is None
-    for ev in result.events:
-        assert not (
-            ev.type == "function_call" and ev.item.name == "no_reference_available"
-        )
+    assert not called(result, "no_reference_available")
     await result.expect.contains_message(role="assistant").judge(
         judge_llm,
         intent="A brief acknowledgment that gives the representative time, such as 'Okay', 'Sure, take your time' or 'Sure, I'll wait for it'. Saying it will wait for the reference is fine; asking for it again is not. Does not ask a new question or say goodbye.",

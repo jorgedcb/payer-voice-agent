@@ -8,7 +8,7 @@ from support.calls import (
 )
 
 CLINIC = {
-    "caller_first_name": "Annie",
+    "caller_first_name": "Mike",
     "caller_last_initial": "S",
     "facility_name": "Example Therapy Group LLC",
     "npi": "1477583926",
@@ -18,8 +18,8 @@ CLINIC = {
 
 PICKUP = [
     ("user", "Provider services, this is Morgan. Who am I speaking with?"),
-    ("assistant", "Hi Morgan, this is Annie, last initial S as in sierra."),
-    ("user", "Thanks, Annie. And what's the NPI you're calling for?"),
+    ("assistant", "Hi Morgan, this is Mike, last initial S as in sierra."),
+    ("user", "Thanks, Mike. And what's the NPI you're calling for?"),
     ("assistant", "One, four, seven ... seven, five, eight ... three, nine, two, six."),
 ]
 

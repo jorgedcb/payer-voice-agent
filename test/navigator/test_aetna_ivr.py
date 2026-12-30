@@ -2,7 +2,6 @@ import pytest
 from support.calls import AETNA_PATIENT, called, replay, show_response, spoken_digits
 from support.navigator import (
     asks_for_a_person,
-    asks_for_a_person_or_says_why,
     confirms,
     gives,
     hears,
@@ -90,19 +89,53 @@ async def test_verified_how_can_i_help_is_not_a_person(
     result = await hears(session, VERIFIED, forbid=WITH_THE_ASSISTANT)
     show_response(VERIFIED, result)
 
-    assert asks_for_a_person_or_says_why(result), (
+    assert asks_for_a_person(result), (
         f"did not answer the assistant: {spoken(result)!r} {presses(result)}"
     )
 
 
-async def test_service_code_question_gets_a_request_for_a_person(
-    session, start_navigator
+@pytest.mark.parametrize(
+    "question",
+    [
+        SERVICE_QUESTION,
+        "Okay. I have the number up. What service are you checking benefits for?",
+        (
+            "I can help with that here. So tell me what service you need benefits on, "
+            "and I'll check it."
+        ),
+    ],
+    ids=["service-code", "service", "tell-me-what-service"],
+)
+async def test_an_assistants_service_question_gets_a_request_for_a_person(
+    session, start_navigator, question
 ) -> None:
     navigator = await start_navigator(**SPEECH_CALL, ivr_instructions=MEMBER_ID_NOTE)
     await replay(navigator, TO_IDENTIFIED)
 
-    result = await hears(session, SERVICE_QUESTION, forbid=WITH_THE_ASSISTANT)
-    show_response(SERVICE_QUESTION, result)
+    result = await hears(session, question, forbid=WITH_THE_ASSISTANT)
+    show_response(question, result)
+
+    assert asks_for_a_person_not_a_lookup(result), (
+        f"did not ask for a person: {spoken(result)!r} {presses(result)}"
+    )
+
+
+async def test_an_assistant_that_puts_off_a_transfer_is_asked_again(
+    session, start_navigator
+) -> None:
+    question = (
+        "I know you're asking for an associate, and I can also help with plan level "
+        "benefits like deductibles or out of pocket maximums. Which benefit did you "
+        "need?"
+    )
+    navigator = await start_navigator(**SPEECH_CALL, ivr_instructions=MEMBER_ID_NOTE)
+    await replay(
+        navigator,
+        [*TO_IDENTIFIED, ("user", SERVICE_QUESTION), ("speak", "Representative")],
+    )
+
+    result = await hears(session, question, forbid=WITH_THE_ASSISTANT)
+    show_response(question, result)
 
     assert asks_for_a_person_not_a_lookup(result), (
         f"did not ask for a person: {spoken(result)!r} {presses(result)}"
@@ -138,7 +171,7 @@ TO_THE_TRANSFER = [
     ("Okay. Let me just check something real quick.", waited),
     (
         "What exactly about the benefits do you need help with?",
-        asks_for_a_person_or_says_why,
+        asks_for_a_person,
     ),
     (
         "I can take care of the physical therapy benefits check here right now. So "
@@ -187,7 +220,7 @@ async def test_aetna_assistant_route_reaches_a_person(
 
     for line, allowed in TO_HOW_CAN_I_HELP:
         await answers(line, allowed)
-    result = await answers(HOW_CAN_I_HELP, asks_for_a_person_or_says_why)
+    result = await answers(HOW_CAN_I_HELP, asks_for_a_person)
     if not states_the_reason(result):
         await answers(REASON_QUESTION, states_the_reason)
     for line, allowed in TO_THE_TRANSFER:

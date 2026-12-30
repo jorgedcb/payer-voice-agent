@@ -11,13 +11,16 @@ from prompts import instructions
 NAMED_PROMPTS = ["navigator", "verification"]
 
 
-@pytest.mark.parametrize("prompt", NAMED_PROMPTS)
-def test_prompt_gives_the_name_and_spelled_initial(prompt: str) -> None:
+@pytest.mark.parametrize(
+    ("prompt", "initial_phrase"),
+    [("navigator", "last initial R,"), ("verification", "an initial: R.")],
+)
+def test_prompt_gives_the_name_and_initial(prompt: str, initial_phrase: str) -> None:
     text = instructions(
         prompt, spec(caller_first_name="Megan", caller_last_initial="R")
     )
     assert "Megan" in text
-    assert "R as in romeo" in text
+    assert initial_phrase in text
 
 
 @pytest.mark.parametrize("prompt", NAMED_PROMPTS)
@@ -26,7 +29,7 @@ def test_prompt_without_last_initial_asks_for_no_initial(prompt: str) -> None:
         prompt, spec(caller_first_name="Megan", caller_last_initial=None)
     )
     assert "Megan" in text
-    assert "romeo" not in text
+    assert "last initial" not in text.lower()
 
 
 @pytest.mark.parametrize("initial", ["Ñ", "Sm", "3", "."])

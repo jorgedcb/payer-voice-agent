@@ -16,7 +16,9 @@ class CallSpec(BaseModel):
     npi_type: Literal["individual", "facility"]
     tax_id: str | None = None
     facility_name: str
+    facility_dba_name: str | None = None
     facility_address: str
+    service_state: str | None = None
     callback_number: str
     caller_first_name: str
     caller_last_initial: str | None = None
@@ -38,6 +40,10 @@ class CallSpec(BaseModel):
         "physical_therapy",
         "occupational_therapy",
         "speech_therapy",
+        "mri_cat_scan",
+        "diagnostic_medical",
+        "diagnostic_x_ray",
+        "mammogram_low_risk_patient",
     ]
     ask_visit_limits: bool
     ask_mnr: bool

@@ -16,14 +16,7 @@ from livekit.agents import (
 
 from dispatch import CallSpec
 from prompts import instructions
-from prompts.formatting import (
-    NATO_ALPHABET,
-    PAUSE,
-    date_digits,
-    date_words,
-    nato_spell,
-    speak_code,
-)
+from prompts.formatting import NATO_ALPHABET, date_digits, date_words, spoken_code
 
 logger = logging.getLogger(__name__)
 
@@ -138,10 +131,12 @@ class CallReferenceTask(AgentTask[CallReferenceResult]):
             self._initial = initial
         logger.info("Representative name recorded")
         if self._reference_date is not None and self._dated_code is None:
-            written, spoken = self._name_lead(name)
+            written = self.representative_name or name
             if f"{written} {date_digits(self._reference_date)}" == self._current:
                 return "Recorded. The reference is unchanged."
-            read_back = await self._record_dated(self._reference_date, written, spoken)
+            read_back = await self._record_dated(
+                self._reference_date, written, f"your name, {written}"
+            )
             return f"Recorded. The reference changed with the name. {read_back}"
         if self._initial or self._initial_asked:
             return "Recorded. Now the call reference, if you do not have it yet."
@@ -178,9 +173,9 @@ class CallReferenceTask(AgentTask[CallReferenceResult]):
         self._reference_date = self._dated_code = None
         await self._record(reference)
         return (
-            "Recorded. Say this to the representative word for word, keeping every "
-            f"'as in' phrase: \"The reference I have is {speak_code(reference)}. Is that "
-            'correct?" Do not call confirm_call_reference until they confirm.'
+            "Recorded. Say this to the representative word for word: "
+            f'"The reference I have is {spoken_code(reference)}. Is that correct?" '
+            "Do not call confirm_call_reference until they confirm."
         )
 
     @function_tool()
@@ -213,10 +208,11 @@ class CallReferenceTask(AgentTask[CallReferenceResult]):
             raise ToolError("code is the part before the date; the date is added here.")
         if code:
             self._dated_code = code
-            written, spoken = code, speak_code(code) + PAUSE.rstrip()
-        elif self._first_name is not None:
+            written, lead = code, spoken_code(code)
+        elif self.representative_name is not None:
             self._dated_code = None
-            written, spoken = self._name_lead(self._first_name)
+            written = self.representative_name
+            lead = f"your name, {written}"
         else:
             raise ToolError(
                 "Record the representative's name with update_representative_name "
@@ -224,20 +220,14 @@ class CallReferenceTask(AgentTask[CallReferenceResult]):
                 "reference_with_todays_date again."
             )
         self._reference_date = day
-        return f"Recorded. {await self._record_dated(day, written, spoken)}"
+        return f"Recorded. {await self._record_dated(day, written, lead)}"
 
-    def _name_lead(self, first_name: str) -> tuple[str, str]:
-        if not self._initial:
-            return first_name, f"your name, {first_name},"
-        spoken = nato_spell(self._initial) or self._initial
-        return f"{first_name} {self._initial}", f"your name, {first_name}, {spoken},"
-
-    async def _record_dated(self, day: date, written: str, spoken: str) -> str:
+    async def _record_dated(self, day: date, written: str, lead: str) -> str:
         await self._record(f"{written} {date_digits(day)}")
         on = "today's date" if day == self._call_date else "the date"
         return (
             "Say this to the representative word for word: "
-            f'"The reference I have is {spoken} and {on}, {date_words(day)}. Is that '
+            f'"The reference I have is {lead}, and {on}, {date_words(day)}. Is that '
             'correct?" Do not call confirm_call_reference until they confirm.'
         )
 

@@ -8,6 +8,8 @@ from livekit.agents.llm.tool_context import get_fnc_tool_names
 from support.calls import (
     AETNA_CALL,
     AETNA_PATIENT,
+    UHC_ADVOCATE_PICKUP,
+    UHC_PLAN_DETAILS,
     called,
     handoff_opening,
     replay,
@@ -42,9 +44,9 @@ def a_navigator() -> NavigatorAgent:
     )
 
 
-def a_hold_agent() -> HoldAgent:
+def a_hold_agent(**overrides: object) -> HoldAgent:
     return HoldAgent(
-        spec=sample_spec(),
+        spec=sample_spec(**overrides),
         call_date=call_date_today(),
         llm_model=MagicMock(spec=llm.LLM),
     )
@@ -169,6 +171,26 @@ async def test_the_queue_hands_off_with_the_opening() -> None:
 
     assert isinstance(interview, InterviewAgent)
     assert interview._opening == "Yes, hi. This is Jordan."
+
+
+async def test_the_interview_hears_nothing_from_before_the_pickup() -> None:
+    hold = a_hold_agent(caller_first_name="Mike", caller_last_initial="S")
+    await replay(
+        hold,
+        [
+            ("user", UHC_PLAN_DETAILS),
+            ("wait", None),
+            ("user", "Okay. I'm transferring you to an advocate."),
+            ("wait", None),
+            ("user", UHC_ADVOCATE_PICKUP),
+        ],
+    )
+
+    interview = await hold.representative_answered(opening="Hi Dana, this is Mike.")
+
+    assert [item.text_content for item in interview.chat_ctx.items] == [
+        UHC_ADVOCATE_PICKUP
+    ]
 
 
 async def test_a_transfer_announcement_moves_the_call_to_the_queue(

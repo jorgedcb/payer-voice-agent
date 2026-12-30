@@ -25,10 +25,7 @@ async def test_backend_payload_renders_both_agents():
     interview = prompts.instructions("verification", spec)
     assert "W123456789" in nav
     assert "Patient date of birth: 01/01/1990" in nav
-    assert (
-        "W as in whiskey, one, two, three, four, five, six, seven, eight, nine"
-        in interview
-    )
+    assert "member ID: W123456789." in interview
     assert "office and home" in interview
     assert spec.member_id == "W123456789"
     assert spec.member_date_of_birth == "1990-01-01"
@@ -172,7 +169,7 @@ def test_missing_diagnosis_is_a_fact_not_a_sentence_to_recite():
     assert "no diagnosis code" in rendered.lower()
 
 
-async def test_handoff_uses_the_same_spec_with_phase_specific_formatting():
+async def test_handoff_gives_the_interview_the_same_spec():
     from unittest.mock import Mock
 
     from livekit.agents import llm
@@ -186,10 +183,7 @@ async def test_handoff_uses_the_same_spec_with_phase_specific_formatting():
     )
     interview = await navigator.representative_answered(opening="Hi, this is Greta.")
     assert "W123456789" in navigator.instructions
-    assert (
-        "W as in whiskey, one, two, three, four, five, six, seven, eight, nine"
-        in interview.instructions
-    )
+    assert "member ID: W123456789." in interview.instructions
 
 
 @pytest.mark.parametrize("raw", ["", "not json", "{}"])
@@ -211,6 +205,10 @@ async def test_real_job_rejects_missing_metadata_before_starting_a_call(raw):
         ("physical_therapy", "physical therapy"),
         ("occupational_therapy", "occupational therapy"),
         ("speech_therapy", "speech therapy"),
+        ("mri_cat_scan", "diagnostic imaging"),
+        ("diagnostic_medical", "diagnostic imaging"),
+        ("diagnostic_x_ray", "diagnostic imaging"),
+        ("mammogram_low_risk_patient", "mammography"),
     ],
 )
 def test_both_prompts_derive_the_service_label(service_type, label):
@@ -219,6 +217,30 @@ def test_both_prompts_derive_the_service_label(service_type, label):
         "navigator", spec
     )
     assert f"Benefits for {label}" in prompts.instructions("verification", spec)
+
+
+@pytest.mark.parametrize("diagnosis", ["", "M54.5"])
+@pytest.mark.parametrize(
+    "service_type",
+    [
+        "mri_cat_scan",
+        "diagnostic_medical",
+        "diagnostic_x_ray",
+        "mammogram_low_risk_patient",
+    ],
+)
+def test_an_imaging_provider_is_radiology_and_its_services_are_not_therapy(
+    service_type, diagnosis
+):
+    spec = prepare(payload(service_type=service_type, dx_code=diagnosis))
+    navigator = prompts.instructions("navigator", spec)
+    interview = prompts.instructions("verification", spec)
+    assert "Asked for the provider's specialty, say radiology." in navigator
+    assert "Provider type: radiology group practice" in navigator
+    assert "provider type / specialty: radiology group practice." in interview
+    assert "rehabilitative: rehabilitative." not in interview
+    assert "rehabilitative?: rehabilitative." not in interview
+    assert "rehabilitative?: neither" in interview
 
 
 def test_dispatch_cannot_override_the_service_label():
@@ -264,6 +286,7 @@ def test_visit_limit_followup_is_derived_from_call_facts(
         ("speech_therapy", "F81.0", None),
         ("mental_health_provider_outpatient", "F84.0", None),
         ("mental_health", "", None),
+        ("diagnostic_medical", "R10.9", None),
     ],
 )
 def test_therapy_benefit_follows_service_and_diagnosis(service, diagnosis, expected):
@@ -291,29 +314,14 @@ def test_sample_loads_from_another_directory(monkeypatch, tmp_path):
 @pytest.mark.parametrize(
     "codes,spoken",
     [
-        (
-            ["0362T", "0373T"],
-            "zero, three, six, two, T as in tango ... zero, three, seven, three, T as in tango",
-        ),
-        (
-            ["0362T", "0363T", "0364T"],
-            "zero, three, six, two, T as in tango ... zero, three, six, three, T as in tango"
-            " ... zero, three, six, four, T as in tango",
-        ),
-        (
-            ["0362", "0362T", "H0031"],
-            "zero, three, six, two ... zero, three, six, two, T as in tango"
-            " ... H as in hotel, zero, zero, three, one",
-        ),
+        (["0362T", "0373T"], "0362T, 0373T"),
+        (["0362T", "0363T", "0364T"], "0362T, 0363T, 0364T"),
+        (["0362", "0362T", "H0031"], "0362, 0362T, H0031"),
         (
             ["0362T", "97153", "97151", "97152", "0373T"],
-            "zero, three, six, two, T as in tango ... nine, seven, one, five, one ... to "
-            "nine, seven, one, five, three ... and zero, three, seven, three, T as in tango",
+            "0362T, 97151 to 97153, and 0373T",
         ),
-        (
-            ["97151", "97152", "97153", "840"],
-            "nine, seven, one, five, one ... to nine, seven, one, five, three ... and eight, four, zero",
-        ),
+        (["97151", "97152", "97153", "840"], "97151 to 97153, and 840"),
     ],
 )
 def test_interview_preserves_complete_procedure_codes(codes, spoken):

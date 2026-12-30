@@ -95,8 +95,8 @@ async def test_a_request_for_the_last_initial_gets_it_with_the_reason(
     await spoken_opening(result, handoff_to=InterviewAgent).judge(
         judge_llm,
         intent=(
-            "Gives its first name, Greta, and its last initial S in some spoken form "
-            "such as 'S as in Sierra', and says it is calling to check benefits for "
+            "Gives its first name, Greta, and its last initial S, and says it is "
+            "calling to check benefits for "
             "a member of the plan. It asks no question."
         ),
     )

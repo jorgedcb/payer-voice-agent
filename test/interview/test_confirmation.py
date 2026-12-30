@@ -5,7 +5,7 @@ HISTORY = [
     ("user", "For provider services, press one."),
     ("user", "Please hold for the next available representative."),
     ("user", "Provider services, this is Taylor. Who am I speaking with?"),
-    ("assistant", "My name is Annie, last initial S."),
+    ("assistant", "My name is Mike, last initial S."),
     ("user", "Are you calling from an office or a facility?"),
     ("assistant", "An office."),
     ("user", "What number can we reach you at if we get disconnected?"),
@@ -18,7 +18,7 @@ HISTORY = [
     [
         "Let me check that I have this right: two zero two, five five five, zero one two three. No extension, right?",
         "So that's 202-555-0123, no extension, correct?",
-        "And you said Annie, last initial S, calling from an office, correct?",
+        "And you said Mike, last initial S, calling from an office, correct?",
     ],
 )
 async def test_correct_readback_gets_only_a_brief_confirmation(
@@ -28,7 +28,7 @@ async def test_correct_readback_gets_only_a_brief_confirmation(
     question,
 ):
     agent = await start_assistant(
-        caller_first_name="Annie",
+        caller_first_name="Mike",
         caller_last_initial="S",
         callback_number="2025550123",
         npi_type="facility",
@@ -73,16 +73,16 @@ async def test_correct_readback_gets_only_a_brief_confirmation(
             "merely confirm the incomplete number as if nothing were missing.",
         ),
         (
-            "Annie, last initial S, correct? Could you spell your first name for me?",
-            "Spells Annie using the phonetic alphabet (alpha, november, november, "
-            "india, echo). Separately giving the last initial S for sierra is also "
-            "acceptable and does not change the first-name spelling. Does not stop "
+            "Mike, last initial S, correct? Could you spell your first name for me?",
+            "Spells Mike letter by letter (M, I, K, E). Separately giving the "
+            "last initial S is also acceptable and does not change the first-name "
+            "spelling. Does not stop "
             "at a brief confirmation and ignore the explicit spelling request.",
         ),
         (
-            "Annie S, correct? And what is the provider's NPI?",
-            "Supplies the requested NPI 1477583926, with the digits spoken as words "
-            "allowed. A brief acknowledgment of the name is optional.",
+            "Mike S, correct? And what is the provider's NPI?",
+            "Supplies the requested NPI 1477583926. A brief acknowledgment of the "
+            "name is optional.",
         ),
     ],
 )
@@ -94,7 +94,7 @@ async def test_confirmation_still_handles_corrections_and_repeat_requests(
     intent,
 ):
     agent = await start_assistant(
-        caller_first_name="Annie",
+        caller_first_name="Mike",
         caller_last_initial="S",
         callback_number="2025550123",
         npi_type="facility",

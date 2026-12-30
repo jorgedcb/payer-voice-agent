@@ -36,7 +36,7 @@ async def test_dial_error_logs_and_shutdown_omit_provider_details(monkeypatch, c
     monkeypatch.setenv("SIP_TRUNK_ID", "synthetic-trunk")
     error = api.ServerError("unavailable", "synthetic patient and phone", status=503)
     ctx = SimpleNamespace(
-        room=SimpleNamespace(name="synthetic-call"),
+        room=SimpleNamespace(name="synthetic-call", remote_participants={}),
         shutdown=Mock(),
         api=SimpleNamespace(
             sip=SimpleNamespace(create_sip_participant=AsyncMock(side_effect=error))
@@ -59,7 +59,7 @@ async def test_session_start_log_omits_caller_and_facility(monkeypatch, caplog):
     ctx = SimpleNamespace(
         is_fake_job=lambda: True,
         job=SimpleNamespace(metadata=""),
-        room=SimpleNamespace(name="synthetic-call"),
+        room=SimpleNamespace(name="synthetic-call", remote_participants={}),
     )
     spec = agent.load_sample_spec()
     with caplog.at_level(logging.INFO), pytest.raises(PipelineReached):
@@ -112,13 +112,14 @@ async def test_dial_retains_only_validated_protocol_codes(
         metadata={"sip_status_code": sip} if sip else {},
     )
     ctx = SimpleNamespace(
-        room=SimpleNamespace(name="synthetic-call"),
+        room=SimpleNamespace(name="synthetic-call", remote_participants={}),
         shutdown=Mock(),
         api=SimpleNamespace(
             sip=SimpleNamespace(create_sip_participant=AsyncMock(side_effect=error))
         ),
     )
     assert not await agent.dial(ctx, "+12025550100")
+    ctx.api.sip.create_sip_participant.assert_awaited_once()
     assert ctx.shutdown.call_args.kwargs["reason"] == f"dial failed: {expected}"
     assert expected in caplog.text
     assert "synthetic patient secret" not in caplog.text
@@ -129,7 +130,7 @@ async def test_dial_retains_only_validated_protocol_codes(
 async def test_answered_dial_marks_the_answer_time(monkeypatch):
     monkeypatch.setenv("SIP_TRUNK_ID", "synthetic-trunk")
     ctx = SimpleNamespace(
-        room=SimpleNamespace(name="synthetic-call"),
+        room=SimpleNamespace(name="synthetic-call", remote_participants={}),
         shutdown=Mock(),
         api=SimpleNamespace(sip=SimpleNamespace(create_sip_participant=AsyncMock())),
     )

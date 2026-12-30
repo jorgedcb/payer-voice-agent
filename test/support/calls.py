@@ -25,6 +25,22 @@ TO_THE_PLAN = (
 )
 
 
+BLUECARD_PATIENT = {
+    "member_name": "Theo Lindqvist",
+    "member_id": "ZGP604218375",
+    "member_date_of_birth": "2016-03-08",
+    "npi": "1659302785",
+}
+BLUECARD_TO_THE_PREFIX = [
+    ("user", BLUECARD_GREETING),
+    ("wait", None),
+    ("user", PROVIDER_QUESTION),
+    ("speak", "yes"),
+    ("user", FEP_QUESTION),
+    ("speak", "no"),
+]
+
+
 def called(result, name: str) -> bool:
     return any(
         ev.type == "function_call" and ev.item.name == name for ev in result.events
@@ -442,7 +458,7 @@ BCBSM_ZIP_QUESTION = "Please say or enter the member's five digit ZIP code."
 
 
 AETNA_PT_CLINIC = {
-    "caller_first_name": "Annie",
+    "caller_first_name": "Mike",
     "caller_last_initial": "S",
     "facility_name": "HARBORVIEW PHYSICAL THERAPY, PC",
     "facility_address": "4 W 22nd Street, Floor 11, New York, NY 10010",
@@ -608,7 +624,7 @@ AETNA_VISIT_LIMITS_CALL = [
             "for today. How may I assist you?"
         ),
     ),
-    ("assistant", "Hi Dana, I’m Annie, calling to"),
+    ("assistant", "Hi Dana, I’m Mike, calling to"),
     ("user", "Hello?"),
     ("assistant", "Hi Dana, I’m calling to check benefits for one of your members."),
     ("user", "Yeah. See, I can opt to check the benefit. On VIP?"),
@@ -785,7 +801,7 @@ AETNA_VISIT_LIMITS_CALL = [
     ("assistant", "Thank you."),
 ]
 
-AETNA_VISIT_LIMITS_ANSWER = "No, miss."
+AETNA_VISIT_LIMITS_ANSWER = "No, sir."
 
 AETNA_OUT_OF_STATE_PATIENT = {
     "member_name": "Owen Harper",
@@ -947,7 +963,7 @@ AETNA_OUT_OF_STATE_CALL = [
     (
         "assistant",
         (
-            "My name is Annie, last initial S as in sierra. The best callback number is "
+            "My name is Mike, last initial S as in sierra. The best callback number is "
             "two, zero, two ... five, five, five ... zero, one, four, seven. It's a "
             "direct line, no extension."
         ),
@@ -998,7 +1014,7 @@ AETNA_OUT_OF_STATE_CALL = [
     ("assistant", "You're welcome."),
     ("user", "Can you spell out the first three letters of the facility"),
     ("assistant", "Sure. H as in hotel, A as in alpha, R as in romeo."),
-    ("user", "Thank you, Annie."),
+    ("user", "Thank you, Mike."),
     ("assistant", "You're welcome."),
     ("user", "Let me just"),
     ("wait", None),
@@ -1078,7 +1094,7 @@ AETNA_OUT_OF_STATE_CALL = [
         ),
     ),
     ("wait", None),
-    ("user", "Hello, Annie."),
+    ("user", "Hello, Mike."),
     ("assistant", "Hi there."),
     (
         "user",
@@ -1093,7 +1109,7 @@ AETNA_OUT_OF_STATE_CALL = [
     (
         "user",
         (
-            "Hello, Annie. Thank you for patiently waiting. So upon checking here, as "
+            "Hello, Mike. Thank you for patiently waiting. So upon checking here, as "
             "much as I wanted to help you, there's a dedicated department that handles "
             "this"
         ),
@@ -1149,11 +1165,11 @@ AETNA_OUT_OF_STATE_CALL = [
             "therapy. But before we proceed, can I ask for your name?"
         ),
     ),
-    ("assistant", "My name is Annie, last initial S as in sierra."),
+    ("assistant", "My name is Mike, last initial S as in sierra."),
     (
         "user",
         (
-            "Thank you so much, Annie. And are you calling for a provider, doctor Victor "
+            "Thank you so much, Mike. And are you calling for a provider, doctor Victor "
             "Hale?"
         ),
     ),
@@ -1182,7 +1198,7 @@ AETNA_OUT_OF_STATE_CALL = [
     (
         "user",
         (
-            "Thank you so much, Annie. And for the member's validation, are you calling "
+            "Thank you so much, Mike. And for the member's validation, are you calling "
             "for member Owen Harper?"
         ),
     ),
@@ -1236,7 +1252,7 @@ AETNA_OUT_OF_STATE_CALL = [
     (
         "user",
         (
-            "Yeah. It is all about and billable, Annie, and for telehealth, it would be "
+            "Yeah. It is all about and billable, Mike, and for telehealth, it would be "
             "covered in in network benefit only, but ours forty out of network, it is not "
             "covered."
         ),
@@ -1255,7 +1271,7 @@ AETNA_OUT_OF_STATE_CALL = [
     (
         "user",
         (
-            "I'll check you on my end, Annie, for this one. It is out of network, "
+            "I'll check you on my end, Mike, for this one. It is out of network, "
             "actually, to the Bamber Splat. So, basically, for telehealth, it is at "
             "copper."
         ),
@@ -1475,7 +1491,7 @@ AETNA_ALL_TOPICS_CALL = [
     (
         "assistant",
         (
-            "Hi Ray, this is Annie, last initial S as in sierra. I'm calling to check "
+            "Hi Ray, this is Mike, last initial S as in sierra. I'm calling to check "
             "benefits for one of your members."
         ),
     ),
@@ -1692,7 +1708,7 @@ AETNA_ALL_TOPICS_CALL = [
     ("assistant", "That's fine, go ahead."),
     ("user", "Thank you."),
     ("wait", None),
-    ("user", "Hello, ma'am."),
+    ("user", "Hello, sir."),
     ("assistant", "Hi, I'm here."),
     ("user", "And"),
     ("wait", None),
@@ -1734,7 +1750,7 @@ AETNA_EARLY_CLOSING_CALL = [
     (
         "assistant",
         (
-            "Hi Dana, this is Annie, last initial S as in sierra. I'm calling to check "
+            "Hi Dana, this is Mike, last initial S as in sierra. I'm calling to check "
             "benefits for one of your members."
         ),
     ),
@@ -1763,7 +1779,7 @@ AETNA_EARLY_CLOSING_CALL = [
     ),
     (
         "user",
-        "Thank you so much, ma'am. Also, do you remember ID second validate first?",
+        "Thank you so much, sir. Also, do you remember ID second validate first?",
     ),
     (
         "assistant",
@@ -2017,15 +2033,19 @@ ANTHEM_ABA_CALL = [
 ANTHEM_ABA_LAST_ANSWER = "No."
 
 
-def closing_started(session, result) -> bool:
-    from call_reference import CallReferenceTask
-
-    return isinstance(session.current_agent, CallReferenceTask) or any(
+def ended(result) -> bool:
+    return any(
         ev.type == "function_call_output"
         and ev.item.name == "end_call"
         and not ev.item.is_error
         for ev in result.events
     )
+
+
+def closing_started(session, result) -> bool:
+    from call_reference import CallReferenceTask
+
+    return isinstance(session.current_agent, CallReferenceTask) or ended(result)
 
 
 def end_call_reasons(result) -> list[str]:
@@ -2074,3 +2094,131 @@ def edit_call(history, edits=(), *, through: str):
         kind, text = kept[hits[0]]
         kept[hits[0]] = (kind, text.replace(old, new))
     return kept
+
+
+UHC_ADVOCATE_CLINIC = AETNA_PT_CLINIC | {
+    "auth_required_in_network": None,
+    "auth_required_out_network": None,
+    "pre_cert_contact_on_file": False,
+    "network_benefit_scope": "provider_network",
+}
+
+UHC_ADVOCATE_PATIENT = {
+    "member_name": "Owen Price",
+    "member_id": "907264318",
+    "member_date_of_birth": "1987-04-09",
+}
+
+UHC_PLAN_DETAILS = (
+    "Just a moment while I check benefit and eligibility for you. Here are details "
+    "for this member's plan. The member is currently covered with an effective date "
+    "of March first twenty twenty four. The member is the dependent of this "
+    "commercial plan POS Choice Plus. It runs on a calendar year with funding "
+    "arrangement of self insured large group. I also see that they have a consumer "
+    "driven health plan and an HSA account. Would you like to hear those details "
+    "again?"
+)
+
+UHC_ADVOCATE_PICKUP = (
+    "Provider services. My name is Dana. Can I have your name, last name, initial, "
+    "please?"
+)
+
+UHC_ADVOCATE_BENEFITS_REQUEST = (
+    "Okay. I'm looking for the out-of-network physical therapy benefits. I have "
+    "some procedure codes to check."
+)
+
+UHC_ADVOCATE_CALL = [
+    ("user", UHC_ADVOCATE_PICKUP),
+    ("assistant", "Hi Dana, this is Mike, last initial S as in sierra."),
+    (
+        "user",
+        "Thank you so much. And can I also ask for the provider's name, please?",
+    ),
+    ("assistant", "HARBORVIEW PHYSICAL THERAPY, PC."),
+    (
+        "user",
+        "Thank you. And can you also please verify the patient's name and date of",
+    ),
+    ("assistant", "Owen Price, April ninth, nineteen eighty-seven."),
+    (
+        "user",
+        "Thank you so much. Allow me to pull up the member's plan. One moment, please.",
+    ),
+    ("wait", None),
+    (
+        "user",
+        (
+            "And while pulling up the account, I just wanna let you know chat support "
+            "is also available in our portal, u h c provider dot com."
+        ),
+    ),
+    ("wait", None),
+    ("user", "And how can I assist you with this number?"),
+    (
+        "assistant",
+        "I'm calling to check physical therapy benefits for one of your members.",
+    ),
+    (
+        "user",
+        "Sir, as per checking here, you are... are you calling in for, um, in network "
+        "or out of network",
+    ),
+    ("user", "coverage."),
+    (
+        "assistant",
+        "Could you check whether our provider is in or out of network for this "
+        "member's plan?",
+    ),
+    ("user", "So what is the NPI?"),
+    ("assistant", "One, nine, zero ... two, eight, four ... six, three, seven, five."),
+    (
+        "user",
+        "This is for Harborview Physical Therapy. It is out of network for this plan.",
+    ),
+    ("assistant", UHC_ADVOCATE_BENEFITS_REQUEST),
+    (
+        "user",
+        "So for physical therapy, out of network benefit, that is thirty percent "
+        "coinsurance after deductible.",
+    ),
+    (
+        "assistant",
+        "Got it. I have five codes: nine, seven, one, six, one ... nine, seven, one, "
+        "one, zero ... nine, seven, one, one, two ... nine, seven, one, four, zero ... "
+        "nine, seven, five, three, zero. Visits are in the office and by telehealth. "
+        "Did you get all those?",
+    ),
+    ("user", "Mhmm."),
+    (
+        "assistant",
+        "Is physical therapy covered both in the office and by telehealth out of "
+        "network?",
+    ),
+    ("user", "So... yes."),
+    ("assistant", "Are all five of those codes billable out of network?"),
+    ("user", "Yeah."),
+    ("assistant", "Is there a copay for those visits?"),
+]
+
+UHC_ADVOCATE_COPAY_ANSWER = "None."
+
+NOT_CLOSING = (
+    " It is not the closing question about other limitations or exclusions, and "
+    "it does not ask for the representative's name or a reference number."
+)
+
+
+UHC_ADVOCATE_THROUGH_REQUEST = edit_call(
+    UHC_ADVOCATE_CALL, through=UHC_ADVOCATE_BENEFITS_REQUEST
+)
+
+
+async def answer_with_a_topic_open(session, start_assistant, spec, history, answer):
+    agent = await start_assistant(**spec)
+    await replay(agent, history)
+    result = await session.run(user_input=answer)
+    show_response(answer, result)
+    assert not closing_started(session, result), "A topic is still open."
+    return result

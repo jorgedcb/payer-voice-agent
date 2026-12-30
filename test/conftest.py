@@ -44,6 +44,11 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(skip)
 
 
+@pytest.fixture(autouse=True)
+def instant_redial(monkeypatch) -> None:
+    monkeypatch.setattr(agent, "REDIAL_WAIT_S", (0.0, 0.0))
+
+
 @pytest.fixture
 def inference_credentials(monkeypatch) -> None:
     monkeypatch.setenv("LIVEKIT_API_KEY", "test-key")

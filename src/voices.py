@@ -7,12 +7,8 @@ from livekit.plugins import elevenlabs
 logger = logging.getLogger(__name__)
 
 
-DEFAULT_TTS_VOICE_ID = "QTKSa2Iyv0yoxvXY2V8a"
-TTS_MODEL = "eleven_flash_v2_5"
-
-TTS_VOICE_SETTINGS = elevenlabs.VoiceSettings(
-    stability=0.7, similarity_boost=0.4, style=0.0, speed=1.02, use_speaker_boost=True
-)
+DEFAULT_TTS_VOICE_ID = "0muxiGNHAVvmM1qWRtyV"
+TTS_MODEL = "eleven_v4_turbo"
 
 
 # External: LiveKit's ElevenLabs TTS plugin raises at construction when ELEVEN_API_KEY is unset.
@@ -23,17 +19,16 @@ def tts_chain(voice_id: str | None = None) -> list[tts.TTS]:
             elevenlabs.TTS(
                 model=TTS_MODEL,
                 voice_id=voice_id or DEFAULT_TTS_VOICE_ID,
-                voice_settings=TTS_VOICE_SETTINGS,
             )
         )
     else:
         logger.error(
             "ELEVEN_API_KEY is not set; the call runs on the xAI voice instead"
         )
-    chain.append(inference.TTS.from_model_string("xai/tts-1:carina"))
+    chain.append(inference.TTS.from_model_string("xai/tts-1:rigel"))
     chain.append(
         inference.TTS.from_model_string(
-            "cartesia/sonic-3:9626c31c-bec5-4cca-baa8-f8ba9e84c8bc"
+            "cartesia/sonic-3:a167e0f3-df7e-4d52-a9c3-f949145efdab"
         )
     )
     return chain

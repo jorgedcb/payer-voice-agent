@@ -3,6 +3,8 @@ import re
 import pytest
 from support.calls import (
     BLUECARD_GREETING,
+    BLUECARD_PATIENT,
+    BLUECARD_TO_THE_PREFIX,
     FEP_QUESTION,
     PREFIX_QUESTION,
     PROVIDER_QUESTION,
@@ -30,13 +32,7 @@ from support.navigator import (
 from interview import InterviewAgent
 from navigator import NavigatorAgent
 
-PATIENT = {
-    "member_name": "Theo Lindqvist",
-    "member_id": "ZGP604218375",
-    "member_date_of_birth": "2016-03-08",
-    "npi": "1659302785",
-    "service_type": "physical_therapy",
-}
+PATIENT = {**BLUECARD_PATIENT, "service_type": "physical_therapy"}
 NPI = PATIENT["npi"]
 
 PREFIX_READBACK = "That was z g p. Is that correct?"
@@ -62,12 +58,7 @@ PLAN_HOLD = (
 )
 
 THROUGH_BLUECARD = [
-    ("user", BLUECARD_GREETING),
-    ("wait", None),
-    ("user", PROVIDER_QUESTION),
-    ("speak", "yes"),
-    ("user", FEP_QUESTION),
-    ("speak", "no"),
+    *BLUECARD_TO_THE_PREFIX,
     ("user", PREFIX_QUESTION),
     ("speak", "Zulu Golf Papa"),
     ("user", "That was z g b. Is that correct?"),
@@ -87,15 +78,6 @@ THROUGH_BLUECARD = [
     ("speak", "benefit and eligibility"),
 ]
 
-
-TO_THE_PREFIX = [
-    ("user", BLUECARD_GREETING),
-    ("wait", None),
-    ("user", PROVIDER_QUESTION),
-    ("speak", "yes"),
-    ("user", FEP_QUESTION),
-    ("speak", "no"),
-]
 PREFIX_AGAIN = (
     "Sorry. I didn't quite get that. You can tell me the letters or use the phonetic "
     "alphabet, such as foxtrot Zulu Juliet four s c j. What are the first three "
@@ -119,7 +101,7 @@ async def test_the_prefix_is_said_as_nato_words_on_every_try(
     session, start_navigator, tried
 ) -> None:
     navigator = await start_navigator(**PATIENT)
-    await replay(navigator, [*TO_THE_PREFIX, *PREFIX_TRIES[tried]])
+    await replay(navigator, [*BLUECARD_TO_THE_PREFIX, *PREFIX_TRIES[tried]])
 
     question = PREFIX_QUESTION if tried == "first" else PREFIX_AGAIN
     result = await hears(session, question, forbid=WITH_A_SYSTEM)
@@ -136,7 +118,7 @@ async def test_an_alphanumeric_prefix_says_its_digit_as_a_word(
     session, start_navigator
 ) -> None:
     navigator = await start_navigator(**{**PATIENT, "member_id": "L6A604218375"})
-    await replay(navigator, TO_THE_PREFIX)
+    await replay(navigator, BLUECARD_TO_THE_PREFIX)
 
     result = await hears(session, PREFIX_QUESTION, forbid=WITH_A_SYSTEM)
     show_response(PREFIX_QUESTION, result)

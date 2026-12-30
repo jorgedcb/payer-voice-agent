@@ -1,15 +1,13 @@
 import pytest
 
 from prompts.formatting import (
-    nato_spell,
-    speak_code,
+    digits,
+    phone_digits,
     speak_cpt_codes,
     speak_date,
-    speak_digits,
-    speak_npi,
-    speak_phone,
     speak_places,
-    speak_tax_id,
+    spell,
+    spoken_code,
     us_date,
 )
 
@@ -39,66 +37,10 @@ def test_a_date_that_is_not_iso_is_spoken_as_sent(raw: str) -> None:
     assert speak_date(raw) == raw
 
 
-@pytest.mark.parametrize(
-    "raw",
-    ["+12025550123", "12025550123", "2025550123", "(202) 555-0123", "202-555-0123"],
-)
-def test_us_phone_numbers_read_in_three_groups(raw: str) -> None:
-    assert (
-        speak_phone(raw)
-        == "two, zero, two ... five, five, five ... zero, one, two, three"
-    )
-
-
-def test_other_lengths_are_read_as_one_group() -> None:
-    assert speak_phone("5550123") == "five, five, five, zero, one, two, three"
-    assert speak_phone("+44 20 7946 0958") == (
-        "four, four, two, zero, seven, nine, four, six, zero, nine, five, eight"
-    )
-
-
-def test_nato_spell_reads_every_letter_as_a_letter() -> None:
-    assert (
-        nato_spell("Annie")
-        == "A as in alpha, N as in november, N as in november, I as in india, E as in echo"
-    )
-    assert nato_spell("S") == "S as in sierra"
-
-
-def test_npi_reads_in_three_groups_with_commas() -> None:
-    assert (
-        speak_npi("1234567893")
-        == "one, two, three ... four, five, six ... seven, eight, nine, three"
-    )
-
-
-def test_npi_of_another_length_is_one_group() -> None:
-    assert speak_npi("12345") == "one, two, three, four, five"
-
-
-def test_tax_id_reads_in_its_written_two_seven_shape() -> None:
-    assert (
-        speak_tax_id("12-3456789")
-        == "one, two ... three, four, five, six, seven, eight, nine"
-    )
-    assert speak_tax_id("12345") == "one, two, three, four, five"
-
-
 def test_and_marks_a_trailing_code_only_never_a_trailing_range() -> None:
-    assert speak_cpt_codes(["840", "97151", "97152", "97153"]) == (
-        "eight, four, zero ... nine, seven, one, five, one ... to nine, seven, one, five, three"
-    )
-    assert speak_cpt_codes(["97151", "97152", "97153", "840"]) == (
-        "nine, seven, one, five, one ... to nine, seven, one, five, three ... and eight, four, zero"
-    )
-
-
-def test_only_decimal_digits_are_spoken() -> None:
-    assert speak_digits("9²7") == "nine, seven"
-    assert speak_code("F8²4.0") == "F as in foxtrot, eight, four, point, zero"
+    assert speak_cpt_codes(["840", "97151", "97152", "97153"]) == "840, 97151 to 97153"
     assert (
-        speak_phone("² 2025550123")
-        == "two, zero, two ... five, five, five ... zero, one, two, three"
+        speak_cpt_codes(["97151", "97152", "97153", "840"]) == "97151 to 97153, and 840"
     )
 
 
@@ -114,3 +56,39 @@ def test_places_are_read_in_the_fixed_order() -> None:
         speak_places(["on_campus_outpatient_hospital", "home", "office"])
         == "office, home, and on-campus outpatient hospital"
     )
+
+
+@pytest.mark.parametrize("raw", ["+12025550123", "(202) 555-0123", "2025550123"])
+def test_a_phone_number_is_given_as_its_ten_digits(raw: str) -> None:
+    assert phone_digits(raw) == "2025550123"
+
+
+@pytest.mark.parametrize("raw", ["12-3456789", "123456789", " 123 456 789 "])
+def test_a_tax_id_is_given_as_its_digits(raw: str) -> None:
+    assert digits(raw) == "123456789"
+
+
+@pytest.mark.parametrize(
+    ("raw", "spelled"),
+    [
+        ("Kim", "K, I, M"),
+        ("Mary Ann", "M, A, R, Y, A, N, N"),
+        ("Jo-Ann ", "J, O, A, N, N"),
+    ],
+)
+def test_a_name_is_spelled_by_its_letters_only(raw: str, spelled: str) -> None:
+    assert spell(raw) == spelled
+
+
+@pytest.mark.parametrize(
+    ("raw", "spoken"),
+    [
+        ("ab73921", "AB73921"),
+        ("AB-73921", "AB73921"),
+        ("AB12.3", "AB123"),
+        ("AB  73921", "AB 73921"),
+        ("-", "-"),
+    ],
+)
+def test_a_reference_is_read_back_as_capitals_and_digits(raw: str, spoken: str) -> None:
+    assert spoken_code(raw) == spoken

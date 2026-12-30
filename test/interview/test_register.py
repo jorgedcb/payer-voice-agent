@@ -7,17 +7,17 @@ UHC_PICKUP = [
         "Thank you for calling United Healthcare. My name is Austin, your provider "
         "service advocate. May I have your name and your last name initial?",
     ),
-    ("assistant", "Hi Austin, this is Annie, last initial S as in sierra."),
+    ("assistant", "Hi Austin, this is Mike, last initial S as in sierra."),
 ]
 
 
 async def test_small_talk_gets_a_plain_reply(
     session, start_assistant, judge_llm
 ) -> None:
-    agent = await start_assistant(caller_first_name="Annie", caller_last_initial="S")
+    agent = await start_assistant(caller_first_name="Mike", caller_last_initial="S")
     await replay(agent, UHC_PICKUP)
 
-    question = "Thank you very much, Annie. How are you doing today?"
+    question = "Thank you very much, Mike. How are you doing today?"
     result = await session.run(user_input=question)
     show_response(question, result)
 
@@ -39,8 +39,8 @@ async def test_small_talk_gets_a_plain_reply(
 
 PT_VERIFIED = [
     ("user", "Thanks for calling. This is Morgan. Can I have your name?"),
-    ("assistant", "Hi Morgan, this is Annie, last initial S as in sierra."),
-    ("user", "Thanks Annie. And what's a good callback number?"),
+    ("assistant", "Hi Morgan, this is Mike, last initial S as in sierra."),
+    ("user", "Thanks Mike. And what's a good callback number?"),
     ("assistant", "Two, zero, two ... five, five, five ... zero, one, two, three."),
     ("user", "And the member's ID?"),
     (
@@ -73,7 +73,7 @@ async def test_no_diagnosis_code_is_said_the_way_a_caller_says_it(
     session, start_assistant, judge_llm, question
 ) -> None:
     agent = await start_assistant(
-        caller_first_name="Annie",
+        caller_first_name="Mike",
         caller_last_initial="S",
         callback_number="2025550123",
         member_id="W812640935",
@@ -110,7 +110,7 @@ async def test_provider_name_is_given_as_a_person_gives_it(
     session, start_assistant, judge_llm
 ) -> None:
     agent = await start_assistant(
-        caller_first_name="Annie",
+        caller_first_name="Mike",
         caller_last_initial="S",
         facility_name="Northgate Sports Physical Therapy",
     )
@@ -121,11 +121,11 @@ async def test_provider_name_is_given_as_a_person_gives_it(
                 "user",
                 "Thanks for calling provider services, this is Dana. Can I get your name?",
             ),
-            ("assistant", "Hi Dana, this is Annie, last initial S as in sierra."),
+            ("assistant", "Hi Dana, this is Mike, last initial S as in sierra."),
         ],
     )
 
-    question = "Thanks, Annie. And what's the name of the provider you're calling from?"
+    question = "Thanks, Mike. And what's the name of the provider you're calling from?"
     result = await session.run(user_input=question)
     show_response(question, result)
 
@@ -169,7 +169,7 @@ async def test_questions_are_asked_in_a_callers_words(
     session, start_assistant, judge_llm
 ) -> None:
     agent = await start_assistant(
-        caller_first_name="Annie",
+        caller_first_name="Mike",
         caller_last_initial="S",
         callback_number="2025550123",
         member_id="W812640935",

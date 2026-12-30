@@ -236,29 +236,85 @@ broad. These are recorded call observations, not controlled STT measurements.
 
 ## Voice and spoken identifiers
 
-**Decision:** use ElevenLabs Flash (`eleven_flash_v2_5`) with explicit voice
-settings and preformatted digit words, pauses, and NATO letters. The direct
-plugin is optional at construction; missing credentials leave xAI and Cartesia
-available as fallbacks.
+**Decision:** use ElevenLabs v4 Turbo (`eleven_v4_turbo`) for every call, with
+each voice's own stored settings, and give it identifiers as plain digits and
+letters. The direct plugin is optional at construction; missing credentials
+leave xAI and Cartesia available as fallbacks.
 
 **History:** `eleven_v3_conversational` was tried first and dropped. The original
 note says its text-to-dialogue path did not hold up on calls, but provides no
-failure count or comparison artifact. Flash was selected for streaming latency;
-the old comment's approximately 75 ms figure is not an end-to-end measurement
-from this repository. The direct plugin replaced the LiveKit Inference route
+failure count or comparison artifact. Flash (`eleven_flash_v2_5`) followed for
+streaming latency. The direct plugin replaced the LiveKit Inference route
 after ElevenLabs left that route, according to the original implementation note.
 
-The default voice was selected by listening. Calls and the playground did not
-sound alike with settings unset: the plugin sent an empty `voice_settings`
-object, while the playground used stored voice settings. Explicit settings make
-the comparison reproducible. Stability was raised from 0.55 to 0.7 after short
-replies sounded excited; the other pinned settings were kept from the voice.
+v4 Turbo replaced Flash after a probe of the same call lines through the plugin
+measured the same time to first audio for both, a median near 0.17 seconds.
+The plugin sends v3 and v4 models through ElevenLabs' text-to-dialogue stream,
+which takes only stability and similarity: speed, style and speaker boost are
+not sent, and v4 speaks the same lines more slowly than Flash did at speed 1.02.
 
-Listening comparisons favored digit words with commas inside 3–3–4 groups and
-spaced ellipses between groups for phone numbers and NPIs. Bare mixed-case
-letters in a caller-name spelling were hard enough to understand that the
-representative asked again. NATO spelling and uppercase letters address that
-ambiguity. These were listening observations, not an intelligibility benchmark.
+Flash read a bare run of digits as one number, so the prompt and tools gave it
+digit words in 3–3–4 groups, spaced ellipses between groups, and letters as NATO
+words. Listening to v4 Turbo read the same phone number, NPI, member ID, codes
+and name spelling, plain digits and letters sounded better than the
+preformatted text, so the formatting was removed. Dates still name the month,
+and amounts and percentages are still read as quantities: without that sentence
+the replay with a garbled out-of-pocket answer closed over it in 12 of 16 runs,
+against 1 of 16 on the prompt before this change and 0 of 16 with it kept.
+These were listening observations, not an intelligibility benchmark.
+
+Identifiers are cleaned, not formatted: a tax ID keeps only its digits, a phone
+number its ten digits, a spelled name only its letters, and a call reference
+read back only its capitals, digits and spaces, so no hyphen, plus sign or space
+reaches the voice. Asked to repeat slowly, the agent splits an identifier into
+short comma-separated groups. That rule is an example after the amounts
+example: written as a sentence just before "read amounts and percentages as
+quantities", it took the garbled out-of-pocket replay from 14 of 16 passes to
+0 of 32. Two cases were not checked by ear: the xAI and
+Cartesia fallbacks get the same plain text, and a code with a leading zero,
+such as `0362T`, may lose the zero if a voice reads it as a number.
+
+On Flash, calls and the playground did not sound alike with settings unset:
+the plugin sent an empty `voice_settings` object, while the playground used
+stored voice settings, so stability 0.7 and similarity 0.4 were pinned for
+every voice. Those values were tuned for the female voice that was the default
+then. On v4 the plugin leaves `voice_settings` out of the text-to-dialogue
+stream when none are given, so each voice now speaks with the settings its
+author stored. That keeps a voice comparison from carrying one voice's tuning
+onto the others.
+
+A batch of 99 calls to one payer's line on v4 Turbo with the pinned settings
+ended in 79 refusals, against 63 for the same requests' previous calls on
+Flash. Time to first audio was within 15 ms of Flash at the median, so latency
+did not explain it, and the voice was compared next.
+
+The default voice is ElevenLabs' Sid, a male voice, and the default caller is
+Mike S. The backend sends the name and the voice together on every call, so
+the two cannot drift apart when one service is deployed without the other;
+the worker's own default only covers a call that names a caller but no voice.
+The fallbacks are male too, xAI's Rigel and Cartesia's Blake, so a call that
+loses ElevenLabs keeps a man's voice for Mike. xAI documents no genders, so
+Rigel was chosen by ear among voices pitched in the male range.
+In December 2026, 99 benefit requests on one payer's ABA line each got one
+call from six voices in rotation: the female voice used before, two other
+female voices and three male voices including Sid. The male voices called
+themselves Mike and the female ones Annie, and every call used the same build
+and prompt. Representatives refused to talk to an AI in 78% of finished calls
+with a male voice and 83% with a female one, which is within chance. All 8
+calls that got benefits read back were male: Franco 4, Sid 3, the third male
+voice 1. Because the name changed with the voice, that test cannot say whether
+the voice or the name made the difference.
+
+A second test the next day called 95 requests on the BlueCard line twice
+each, once as Franco and once as Sid, both named Mike, with half of the
+requests hearing Sid first. Once a representative answered, each voice was
+refused 53 to 55% of the time, and in 46 of the 50 requests where both calls
+reached someone, either both calls were refused or neither was. Whether a
+representative refuses followed the member's home plan, not the voice. Sid
+reached a representative more often: on 23 requests only Sid's call got
+through, against 12 for Franco, and 17 of Franco's calls ended in the phone
+menu without a representative, against 10 of Sid's. That gap is not yet
+beyond chance.
 
 **Code and coverage:** [`voices.py`](../src/voices.py),
 [`formatting.py`](../src/prompts/formatting.py),
@@ -296,6 +352,31 @@ tool to run twice in the test harness. The navigator therefore listens first.
 **Code and coverage:** [`agent.py`](../src/agent.py),
 [`navigator.py`](../src/navigator.py), [`interview.py`](../src/interview.py),
 and the [`call-flow tests`](../test/call_flow/).
+
+## The interview starts at the pickup
+
+**Decision:** the interview's context starts at the representative's first words.
+`representative_answered` passes on the last thing said on the line and nothing the
+phone system said before it, which is the same boundary the call's benefits are
+read from: the representative's answers only, from the handoff on.
+
+**History:** the interview used to receive the menu's whole history, and its model
+cannot tell the phone system from the representative there: both are the other
+side of the line, and no handoff marker reaches it. UnitedHealthcare's menu reads
+the coverage effective date, the benefit year and the funding before it transfers,
+so the interview treated those topics as answered and never asked the
+representative. The topics then stayed open in the call's benefits, and calls
+that got every benefit ended incomplete. On a replay of a 2026-12-07
+UnitedHealthcare call with the menu's history as production sent it, GPT-6 Sol
+asked the effective date in 0 of 10 runs and the benefit year in 4 of 10; started
+at the pickup, 10 of 10 each, and funding 10 of 10 either way. A prompt sentence
+saying the menu's facts settle nothing also reached 10 of 10, but on a replay that
+carried a handoff marker production does not send, and it left the model to find
+where the menu ended on every turn.
+
+**Code and coverage:** [`navigator.py`](../src/navigator.py),
+[`test_call_phases.py`](../test/call_flow/test_call_phases.py) and
+[`test_plan_facts.py`](../test/interview/test_plan_facts.py).
 
 ## Navigator actions use tools
 
@@ -390,18 +471,66 @@ open: some lines take the digits alone.
 **Code and coverage:** [`navigator.md`](../src/prompts/navigator.md) and
 [`test_member_id_letters.py`](../test/navigator/test_member_id_letters.py).
 
+## Questions that name their choices
+
+**Decision:** a menu question that gives examples or offers to list its choices
+is answered with what fits the call. An assistant's open question still gets
+"Representative", with or without examples. After a menu refuses a request for a
+person, the navigator keeps to benefits and answers what it is asked, and when no
+option fits the call it asks for a representative. The rule on paths that failed
+twice still ends a loop. The rule names no payer, service or place.
+
+**History:** in December 2026 the Blue Cross Blue Shield of Illinois and Texas
+menus asked "Tell me a service. For example, office visit or chiropractic
+service, or say list them." The navigator took it for an open question and said
+"Representative". In the calls reviewed from 2026-12-17 to 2026-12-24 the first
+such request was refused every time and the line went back to its main menu,
+where the navigator looked for a person under other topics; calls lasted up to
+100 minutes. The calls that got through answered with the service and the place
+and then took the menu's offer of a person. Both plans are reached through
+BlueCard, whose number serves every Blue plan, so a payer note could not carry
+this.
+
+On a simulated Illinois menu that reacts to the answers, main's prompt reached a
+person in 0 of 20 walks of 12 turns, half of them starting after a refusal, and
+the rule in 39 of 40.
+
+A first version of 147 words spelled out that menu's route, down to "office" and
+"customer advocate", and worked no better than the 56 words kept. Small wording
+changes here move an unrelated turn, a Blue plan's "Now tell me the member ID
+including any letters": the letters were lost in 9 of 30 replays with the long
+version beside the rules for assistants and in 18 of 50 with a rule that began
+"On a menu", against 1 of 100 with the rule kept and 2 of 170 on main. Replay
+that turn after any edit to this rule. Leaving out "not a request for a person"
+brought "Representative" back at most of these questions.
+
+The rule kept still misses now and then: the Illinois service question got
+"Representative" in 3 of 156 replays, and the menu after a benefits read-out got
+"main menu" in 1 of 27. The hold phase reads the rule too, and there it changed
+nothing: in 50 replays each, both prompts waited on queue menus that offer only a
+callback or a voicemail and took another option on a menu that had come back
+twice.
+
+**Code and coverage:** [`navigator.md`](../src/prompts/navigator.md),
+[`test_service_menu.py`](../test/navigator/test_service_menu.py), which includes
+invented menus in other words, and
+[`test_aetna_ivr.py`](../test/navigator/test_aetna_ivr.py).
+
 ## Closing is enforced by a task
 
 **Decision:** `end_call` runs `CallReferenceTask` before the SDK hang-up. The task
 collects the representative's name and a confirmed reference, or an explicit
-statement that none is available. Code references receive preformatted speech;
-dated references are built in code (see below).
+statement that none is available. The tool gives the model the read-back to say:
+a code in capitals and digits, kept in the groups it was given in, with other
+symbols dropped, so a reference heard as
+`ab-73921` is read back as `AB73921`, while the record keeps it as given. Dated
+references are built in code (see below).
 
 **History:** prompt-only reference collection let the interview hang up on a
-goodbye about one turn in five, according to the original comments. Asked to
-spell a reference itself, the model used bare letters and numerals on every
-recorded run despite pacing instructions; no run count was preserved. Supplying
-the formatted read-back avoids asking the model to derive pronunciation.
+goodbye about one turn in five, according to the original comments. Read-backs
+were spelled one character at a time, letters as phonetic words, until December
+2026, when the move to ElevenLabs v4 Turbo made plain digits and letters the
+spoken form (see "Voice and spoken identifiers").
 
 **Code and coverage:** [`call_reference.py`](../src/call_reference.py),
 [`interview.py`](../src/interview.py),
@@ -415,8 +544,7 @@ they give, followed by today's date, the model calls `reference_with_todays_date
 with at most the code. The task adds the name recorded with
 `update_representative_name` and the call's date, written the way payers log it
 ("Jamie R 09/12/2026", "AB123 09/12/2026"), and gives the model the read-back:
-the name with its initial in NATO words, or the code spelled; then a rest and the
-date in words. A date the representative says is used instead of the call's only
+the name with its initial, or the code in capitals and digits; then the date in words. A date the representative says is used instead of the call's only
 when it is within a day of it (their time zone, or midnight). A name correction
 rebuilds a name reference and asks for the read-back again; the same name
 recorded again does not. The tool refuses a name reference until a name is
@@ -517,6 +645,36 @@ each closing test 1 of 10.
 
 Gemini 3.8 Flash, the fallback, still closed over the garbled answer on that
 replay 10 of 10, with the sentence or without it.
+
+From 2026-12-15 the replay failed again on some nights and not on others: 8 of
+its 35 nightly repetitions in each of the two weeks to 2026-12-28, 4 of 5 on the
+last night. On 2026-12-28 it passed 27 of 80 on main's prompt, and 52 of the 53
+failures asked the closing question. The sentence named only the thanks,
+while the replayed agent also goes on to the copay, so it now reads: thanking
+them for a reply, or going on to the next topic after it, does not make it an
+answer. With it Sol asked the garbled answer again in 59 of 60, the
+closing-follows test passed 60 of 60 and the copay test 60 of 60 (60 of 60 each
+on main's prompt the same day). Putting the rule in topic 12 instead was worse:
+"a reply that does not say whether it applies leaves this topic open" failed the
+closing-follows test 3 of 20, and "only words that say whether it applies answer
+this" still closed over the garbled answer 11 of 20.
+
+The same replay with another acknowledgment before the copay question, and one
+where the representative says they can't see whether the maximum applies, passed:
+
+| Replay | Before | Now |
+|---|---|---|
+| garbled answer, then no acknowledgment | 0 of 20 | 19 of 20 |
+| garbled answer, then "Got it." | 55 of 60 | 49 of 60 |
+| can't see it, then "Got it." (not asked again) | 60 of 60 | 59 of 60 |
+
+The last one is now a test; the first two are not, since they would fail the PR
+gate at random. "Going on to the next topic after a reply, with thanks or
+without, does not make it an answer" passed the replay without an acknowledgment
+1 of 20. Counting "a reply that they can't give it" as answered, on top of the
+current sentence, moved nothing beyond noise. Gemini 3.8 Flash did the same on
+both prompts: over the garbled answer it closed 30 of 30, it asked the closing
+question when it should 10 of 10, and it failed the copay test 9 of 10.
 
 `verification_complete` is now the model's own judgment that every topic is
 settled; the report carries it as given. A reader of the report that treats it
@@ -642,6 +800,74 @@ closing sentence matters for a reply already moved past, as in the recorded call
 **Code and coverage:** [`verification.md`](../src/prompts/verification.md)
 and [`test_unsettled_answers.py`](../test/interview/test_unsettled_answers.py).
 
+## No coverage in a network settles its topics
+
+**Decision:** when the representative says the service has no coverage in a
+network, with no condition attached, every benefits topic for that network is
+settled as not covered and is not asked, over any topic's own instructions
+(where prior authorization is requested, the habilitative visit-limit question).
+"Not covered without an authorization, a referral or an exception" is a
+requirement, not a lack of coverage. The provider's network status, the plan
+facts (dates, benefit year, funding, coordination of benefits, out-of-state
+coverage) and the closing question are still asked. No coverage at one place the
+visits happen, or for one code, settles only that place or code. The backend's
+check of which topics a call left open treats a network stated not covered at
+every place the same way, so such a call is not marked incomplete.
+
+**History:** on a 2026-12-15 UnitedHealthcare call, the representative said
+out-of-network physical therapy was not covered and the plan covered in network
+only. The agent still asked out-of-network prior authorization, visit limits,
+the medical-necessity review and the reimbursement basis, until the
+representative pointed out the answer had already been given. The prompt ended a
+call early only for a refusal or another line, so each topic still read as open,
+and the representative's answers to those questions, about a benefit that did
+not exist, were recorded on the request.
+
+The replays in [`test_not_covered.py`](../test/interview/test_not_covered.py)
+use the UHC call of
+[`test_plan_facts.py`](../test/interview/test_plan_facts.py), out of network,
+with a no-coverage answer written in. On GPT-6 Sol at effort `none`:
+
+| Replay | Before | After |
+|---|---|---|
+| Next turn after the no-coverage answer asks the effective date | 6/10 | 10/10 |
+| Turn after the plan facts asks the closing question | 0/10 | 10/10 |
+| The same, with prior authorization required on file | 0/10 | 50/50 |
+| "Not covered without a prior authorization": benefits continue | 10/10 | 10/10 |
+| Telehealth not covered, office covered: office benefits continue | 10/10 | 10/10 |
+| Both networks, out of network not covered: in-network prior auth is asked | 10/10 | 10/10 |
+
+Before, the first turn asked whether the codes were billable or confirmed the
+answer again, and the turn after the plan facts always asked out-of-network
+prior authorization.
+
+Skipping the closing question as well, when no network has coverage, was tried:
+in 3 of 10 runs the agent thanked the representative without calling `end_call`,
+which leaves the call reference uncollected. The closing question stays.
+
+The rule could read as contradicting "a volunteered answer settles only what it
+stated" just above it. Adding "except a no-coverage answer (below)" to that
+sentence dropped `test_garbled_answer_is_clarified_before_closing` to 5 of 20,
+against 19 of 20 on the prompt before this change; without it the test passed 20
+of 20, and the no-coverage replays 60 of 60. "Whatever that topic's own
+instructions say" already settles which rule wins.
+
+Naming prior authorization and where it is requested in the list of skipped
+topics dropped `test_closing_waits_for_where_to_request_auth`, a call with
+coverage, to 12 of 20, against 20 of 20 before this change. With the list
+reading "from cost sharing and codes to reimbursement", it passed 20 of 20, but
+the closing replay with authorization required on file asked for the
+prior-authorization department's number for the network without coverage in 4 of
+40 runs. Topic 9's own "do not ask" sentence now also names a network with no
+coverage: that replay passed 50 of 50, and the auth-contact test 20 of 20.
+
+On the final prompt the live suite had 257 passed and 1 skipped in each of two
+runs, the no-coverage replays passed 60 of 60, and `test_auth_contact.py` 30 of
+30 over five repeats.
+
+**Code and coverage:** [`verification.md`](../src/prompts/verification.md) and
+[`test_not_covered.py`](../test/interview/test_not_covered.py).
+
 ## Traces are grouped by call ID
 
 **Decision:** stamp `langfuse.session.id` with a span processor in addition to
@@ -655,3 +881,95 @@ span while LiveKit still supplies its job attributes.
 
 **Code and coverage:** [`tracing.py`](../src/tracing.py) and
 [`test_observability.py`](../test/test_observability.py).
+
+## A dial the trunk refuses is placed again
+
+**Decision:** [`dial`](../src/agent.py) places a call again only when the SIP
+trunk answers it with SIP 503 within five seconds, before anything could ring:
+a random wait of two to eight seconds, up to four attempts in all, and only
+while the room is still connected. Any other failure ends the job as before: a
+payer that answers busy or declines (486, 603), a number that doesn't exist
+(404, 484), an API error with no SIP status (which doesn't prove no call went
+out), a timeout, or a transport error. The backend's retry schedule decides
+whether to call again later.
+
+**Evidence (2026-12-10):** in a batch of about 200 calls queued together, 16
+never reached the payer: the trunk refused each one within about two seconds,
+before it rang. Every refused dial had other dials starting within two seconds
+of it (six on average, against three for the dials that connected), and none
+was dialed alone, which points to the trunk's limit on new calls per second.
+Twilio answers a dial over that limit with SIP 503. The random wait spreads a
+burst of dials past the limit; raising the trunk's calls per second is the
+lasting fix.
+
+## A person in the room takes the representative
+
+**Decision:** when a representative answers and a person has joined the call's
+room from a browser, the agent stops talking and that person does the
+interview. With nobody in the room the agent interviews as before. The
+`representative_answered` tool decides at the pickup: it returns
+[`HandoverAgent`](../src/takeover.py) when the room holds a participant of kind
+`STANDARD` that has published a microphone, the last one to join if there are
+several, and `InterviewAgent` otherwise. A participant whose media never
+connected (a firewall that lets the signal through and blocks the audio) has
+published nothing, and handing the representative to them would leave the
+line silent. The agent still dials, works the menu and waits on hold, so a
+person spends time only on the part of the call that needs one.
+
+`HandoverAgent` has no LLM and no TTS. The session keeps listening to the
+payer's line, so the line guard, the recording and the transcript carry on. A
+turn that ends with `StopResponse` is dropped from the history, so the agent
+puts each of the representative's turns into the session history itself. The
+person's microphone is transcribed with the session's STT on a second stream,
+and each final transcript is added to the history with the `assistant` role:
+the report then reads like any other call, with the caller's side spoken by a
+person.
+
+The agent publishes where the call stands as attributes of its own participant,
+so a browser in the room needs no other channel: `call.phase` is `menu`, `hold`,
+`interview` or `person`; at the hand-over `call.person` names the participant
+who has the call and `call.opening` carries what the representative said at the
+pickup. A browser that joins and finds `interview` knows the agent already
+took the representative.
+
+A person can also take the call before a representative answers or in the
+middle of the interview. A participant whose token carries the attribute
+`call.takes=now` and that has published a microphone gets the call at once:
+`Takeover` interrupts the agent in the middle of its sentence and switches the
+session to `HandoverAgent`. Only the holder of a token with that attribute can
+do this. A participant that only listens has a token that cannot publish or
+change its attributes, so opening a page can never take a call. The agent
+refuses when somebody already has the call or when it is saying goodbye
+(`call.phase` is then `closing`): it names the refused participant in
+`call.refused` and clears it when that participant leaves. The call is never
+handed back to the agent.
+
+If the person leaves the room and is not back within 15 seconds, the agent ends
+the call: nobody is left to talk, and the agent has no interview state to
+resume from. A person who drops for a moment (a page reload) rejoins under the
+same identity and is transcribed again.
+
+When the payer hangs up, the agent ends the call at once. It does not wait for
+the room to empty: a browser that only watches stays until the agent leaves, so
+each would wait for the other and the report would not be saved.
+
+The agent sends every line of the call to the browsers in the room while it is
+said ([`live.py`](../src/live.py)): data packets on the topic `call.lines`,
+each a list of `{id, who, text, at, final}`. `who` is `payer`, `agent`,
+`person`, `keys`, `hold` or `handover`, and a line is sent again under the same `id`
+as it grows, until `final` is true. `keys` holds the keys the agent sent and those
+the person on the call pressed. A participant that joins late is sent the
+lines so far. They live in memory only and end with the call. The attribute
+`call.live` tells a browser that this agent sends lines and accepts
+`call.takes`; without it, a page should offer neither.
+
+**Not measured:** there is no live test of the hand-over, because it needs a
+browser participant with a microphone. The offline tests cover the choice at
+the pickup, the published attributes, both sides reaching the history, the
+person leaving and coming back, and the payer hanging up while a page watches.
+
+**Code and coverage:** [`takeover.py`](../src/takeover.py),
+[`live.py`](../src/live.py), [`navigator.py`](../src/navigator.py),
+[`interview.py`](../src/interview.py), [`test_takeover.py`](../test/test_takeover.py),
+[`test_live.py`](../test/test_live.py) and
+[`test_payer_leaves.py`](../test/test_payer_leaves.py).

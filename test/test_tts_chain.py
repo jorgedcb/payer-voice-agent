@@ -1,7 +1,8 @@
 import pytest
+from livekit.agents.utils import is_given
 
 from dispatch import sample_spec
-from voices import DEFAULT_TTS_VOICE_ID, TTS_MODEL, TTS_VOICE_SETTINGS, tts_chain
+from voices import DEFAULT_TTS_VOICE_ID, TTS_MODEL, tts_chain
 
 
 @pytest.fixture(autouse=True)
@@ -19,9 +20,8 @@ def test_no_voice_on_the_spec_uses_the_workers_default() -> None:
     )
 
 
-def test_the_primary_speaks_flash_v2_5() -> None:
-    primary = tts_chain(None)[0]
-    assert primary._opts.model == TTS_MODEL == "eleven_flash_v2_5"
+def test_the_primary_speaks_v4_turbo() -> None:
+    assert tts_chain(None)[0]._opts.model == TTS_MODEL == "eleven_v4_turbo"
 
 
 def test_a_worker_without_a_key_still_has_the_fallbacks(monkeypatch) -> None:
@@ -35,7 +35,6 @@ def test_a_worker_without_a_key_still_has_the_fallbacks(monkeypatch) -> None:
     )
 
 
-def test_voice_settings_are_pinned_on_every_voice() -> None:
+def test_every_voice_speaks_with_its_own_stored_settings() -> None:
     for voice in (None, "BIvP0GN1cAtSRTxNHnWS"):
-        assert tts_chain(voice)[0]._opts.voice_settings == TTS_VOICE_SETTINGS
-    assert TTS_VOICE_SETTINGS.stability >= 0.7
+        assert not is_given(tts_chain(voice)[0]._opts.voice_settings)

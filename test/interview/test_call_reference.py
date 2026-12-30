@@ -43,10 +43,7 @@ async def test_confirm_tool_appears_only_after_a_value_is_recorded() -> None:
 
     assert task.current_reference == "AB73921"
     assert "confirm_call_reference" in tool_names(task)
-    assert (
-        "The reference I have is A as in alpha, B as in bravo, seven, three, nine, two, one. Is that correct?"
-        in reply
-    )
+    assert "The reference I have is AB73921. Is that correct?" in reply
     assert not task.done()
 
 
@@ -57,18 +54,18 @@ async def test_name_and_date_reference_is_built_from_the_recorded_name() -> None
     assert task.current_reference == "Jamie R 09/12/2026"
     assert "confirm_call_reference" in tool_names(task)
     assert (
-        "The reference I have is your name, Jamie, R as in romeo, and today's date, "
+        "The reference I have is your name, Jamie R, and today's date, "
         "September 12, 2026. Is that correct?" in reply
     )
 
 
-async def test_code_and_date_reference_is_spelled_then_dated() -> None:
+async def test_code_and_date_reference_is_read_then_dated() -> None:
     task = make_task("Your reference is AB123 and today's date.")
     reply = await task.reference_with_todays_date(code=" AB123 ")
     assert task.current_reference == "AB123 09/12/2026"
     assert (
-        "The reference I have is A as in alpha, B as in bravo, one, two, three ... "
-        "and today's date, September 12, 2026. Is that correct?" in reply
+        "The reference I have is AB123, and today's date, September 12, 2026. "
+        "Is that correct?" in reply
     )
 
 
@@ -106,10 +103,10 @@ async def test_a_written_out_dated_reference_goes_to_the_dated_tool(
     assert task.current_reference is None
 
 
-async def test_a_code_spelled_in_groups_is_still_spelled_back() -> None:
+async def test_a_code_given_in_groups_is_read_back_as_given() -> None:
     task = make_task()
     reply = await task.update_call_reference("AB 73921")
-    assert "A as in alpha, B as in bravo, seven, three, nine, two, one" in reply
+    assert "The reference I have is AB 73921." in reply
 
 
 async def test_confirmation_completes_with_the_reference_and_name() -> None:
@@ -225,7 +222,7 @@ async def test_an_initial_given_after_the_read_back_joins_the_reference() -> Non
     reply = await task.update_representative_name("Megan", "S")
 
     assert task.current_reference == "Megan S 09/12/2026"
-    assert "S as in sierra" in reply
+    assert "your name, Megan S," in reply
     assert "changed" in (await stale() or "")
 
 
@@ -272,7 +269,7 @@ async def test_name_and_date_reference_follows_a_name_correction() -> None:
     reply = await task.update_representative_name("Jaime")
 
     assert task.current_reference == "Jaime R 09/12/2026"
-    assert "your name, Jaime, R as in romeo" in reply and "Is that correct?" in reply
+    assert "your name, Jaime R" in reply and "Is that correct?" in reply
     assert "changed" in (await stale() or "")
     confirm = next(t for t in task.tools if t.info.name == "confirm_call_reference")
     assert await confirm() is None
@@ -302,7 +299,6 @@ async def test_declined_name_does_not_hold_the_call() -> None:
 async def test_prompt_carries_the_disclosure() -> None:
     text = make_task().instructions or ""
     assert "virtual assistant" in text
-    assert "one character at a" in text
     assert "<" not in text
 
 

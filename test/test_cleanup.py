@@ -1,18 +1,21 @@
+import json
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from livekit import api
 from livekit.agents import JobContext
+from support.participants import agent_participant
 
 import agent
+import report
 
 
 @pytest.fixture
 def call_context():
     ctx = SimpleNamespace(
         is_fake_job=lambda: False,
-        _room=SimpleNamespace(name="synthetic-call"),
+        _room=SimpleNamespace(name="synthetic-call", remote_participants={}),
         api=SimpleNamespace(room=SimpleNamespace(delete_room=AsyncMock())),
         _track_pending_task=lambda task, **kwargs: None,
     )
@@ -81,3 +84,37 @@ async def test_already_deleted_room_still_saves_report(call_context, monkeypatch
     monkeypatch.setattr(agent, "save_session_report", save)
     await agent.on_session_end(ctx)
     save.assert_awaited_once_with(ctx)
+
+
+async def test_a_job_that_left_an_unattended_call_hangs_it_up_and_says_why(
+    call_context, monkeypatch
+):
+    ctx = call_context
+    ctx.shutdown = lambda reason: None
+    upload = Mock()
+    monkeypatch.setenv("SESSION_REPORT_BUCKET", "synthetic-bucket")
+    monkeypatch.setattr(report, "_upload_report", upload)
+    agent.leave_live_call(ctx)
+    await agent.on_session_end(ctx)
+    ctx.api.room.delete_room.assert_awaited_once()
+    bucket, key, body = upload.call_args.args
+    assert key == "calls/synthetic-call/report.json"
+    saved = json.loads(body)
+    assert saved["room"] == "synthetic-call"
+    assert saved["chat_history"] == {"items": []}
+    assert saved[report.LEFT_LIVE_CALL_KEY] == agent.PAYER_ALREADY_ON_CALL
+
+
+async def test_a_job_that_left_a_call_its_agent_still_holds_keeps_the_room(
+    call_context, monkeypatch
+):
+    ctx = call_context
+    ctx.room.remote_participants = {"agent-synthetic": agent_participant()}
+    ctx.shutdown = lambda reason: None
+    upload = Mock()
+    monkeypatch.setenv("SESSION_REPORT_BUCKET", "synthetic-bucket")
+    monkeypatch.setattr(report, "_upload_report", upload)
+    agent.leave_live_call(ctx)
+    await agent.on_session_end(ctx)
+    ctx.api.room.delete_room.assert_not_awaited()
+    upload.assert_not_called()

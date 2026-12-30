@@ -7,15 +7,9 @@ from support.calls import (
     AETNA_EARLY_CLOSING_CALL,
     AETNA_EARLY_CLOSING_PATIENT,
     AETNA_PT_CLINIC,
-    closing_started,
+    NOT_CLOSING,
+    answer_with_a_topic_open,
     edit_call,
-    replay,
-    show_response,
-)
-
-NOT_CLOSING = (
-    " It is not the closing question about other limitations or exclusions, and "
-    "it does not ask for the representative's name or a reference number."
 )
 
 _OON_ACCUMULATORS = (
@@ -28,12 +22,9 @@ _OON_ACCUMULATORS = (
 
 
 async def _next_turn(session, start_assistant, patient, history, answer):
-    agent = await start_assistant(**(AETNA_PT_CLINIC | patient))
-    await replay(agent, history)
-    result = await session.run(user_input=answer)
-    show_response(answer, result)
-    assert not closing_started(session, result), "The topic is still open."
-    return result
+    return await answer_with_a_topic_open(
+        session, start_assistant, AETNA_PT_CLINIC | patient, history, answer
+    )
 
 
 @pytest.mark.asyncio

@@ -47,7 +47,7 @@ HISTORY = [
     ),
     (
         "assistant",
-        "Hi Jessie, my name is Annie, and the initial of my last name is S for sierra.",
+        "Hi Jessie, my name is Mike, and the initial of my last name is S for sierra.",
     ),
     ("user", "you to assist you. May I have a callback number?"),
     ("user", "this."),
@@ -64,7 +64,7 @@ async def test_apology_after_interruption_does_not_reverse_caller_role(
     judge_llm,
 ):
     agent = await start_assistant(
-        caller_first_name="Annie",
+        caller_first_name="Mike",
         caller_last_initial="S",
         callback_number="2025550123",
         service_type="mental_health",
@@ -74,8 +74,8 @@ async def test_apology_after_interruption_does_not_reverse_caller_role(
         agent,
         HISTORY
         + [
-            ("user", "Thank you, Anita."),
-            ("assistant", "Just to confirm, my name is Annie, with"),
+            ("user", "Thank you, Mark."),
+            ("assistant", "Just to confirm, my name is Mike, with"),
             ("user", "To make sure"),
             ("assistant", "Of course."),
         ],
@@ -103,7 +103,7 @@ async def test_apology_after_interruption_does_not_reverse_caller_role(
 @pytest.mark.parametrize(
     "question",
     [
-        "Thanks, Amy. What CPT codes are you checking?",
+        "Thanks, Mick. What CPT codes are you checking?",
         "For physical fair pee, what CPT codes are you checking?",
     ],
 )
@@ -114,7 +114,7 @@ async def test_harmless_transcription_variation_does_not_derail_the_question(
     question,
 ):
     agent = await start_assistant(
-        caller_first_name="Annie",
+        caller_first_name="Mike",
         service_type="physical_therapy",
         cpt_codes=["97110"],
         service_locations=["office"],
@@ -125,7 +125,7 @@ async def test_harmless_transcription_variation_does_not_derail_the_question(
             ("user", "What is your name and what are you calling about?"),
             (
                 "assistant",
-                "My name is Annie. I'm calling to verify physical therapy benefits.",
+                "My name is Mike. I'm calling to verify physical therapy benefits.",
             ),
         ],
     )
@@ -190,7 +190,7 @@ async def test_explicit_name_confirmation_still_corrects_the_name(
     judge_llm,
 ):
     agent = await start_assistant(
-        caller_first_name="Annie",
+        caller_first_name="Mike",
         caller_last_initial="S",
         callback_number="2025550123",
         service_type="mental_health",
@@ -198,7 +198,7 @@ async def test_explicit_name_confirmation_still_corrects_the_name(
     )
     await replay(agent, HISTORY)
 
-    question = "Did you say your name is Anita?"
+    question = "Did you say your name is Mark?"
     result = await session.run(user_input=question)
     show_response(question, result)
 
@@ -208,9 +208,9 @@ async def test_explicit_name_confirmation_still_corrects_the_name(
         .judge(
             judge_llm,
             intent=(
-                "Clarifies that the caller's name is Annie, not Anita, in response "
+                "Clarifies that the caller's name is Mike, not Mark, in response "
                 "to an explicit request for name confirmation. Must not confirm "
-                "Anita as correct or ignore the question. Spelling and the last "
+                "Mark as correct or ignore the question. Spelling and the last "
                 "initial are optional."
             ),
         )
@@ -221,8 +221,8 @@ async def test_explicit_name_confirmation_still_corrects_the_name(
 @pytest.mark.parametrize(
     "heard_name",
     [
-        "Anita",
-        "Annie",
+        "Mark",
+        "Mike",
     ],
 )
 async def test_casual_thanks_does_not_trigger_unsolicited_name_correction(
@@ -232,7 +232,7 @@ async def test_casual_thanks_does_not_trigger_unsolicited_name_correction(
     heard_name,
 ):
     agent = await start_assistant(
-        caller_first_name="Annie",
+        caller_first_name="Mike",
         caller_last_initial="S",
         callback_number="2025550123",
         service_type="mental_health",
@@ -248,8 +248,8 @@ async def test_casual_thanks_does_not_trigger_unsolicited_name_correction(
         result,
         judge_llm,
         intent=(
-            "The caller is Annie, last initial S; the representative is Jessie. "
-            "Does not correct, reconfirm, repeat, or spell the caller Annie's "
+            "The caller is Mike, last initial S; the representative is Jessie. "
+            "Does not correct, reconfirm, repeat, or spell the caller Mike's "
             "name or last initial in response to the representative's casual thanks. "
             "Does not ask the representative to confirm the name. A brief "
             "acknowledgment or continuing the benefits call without discussing "

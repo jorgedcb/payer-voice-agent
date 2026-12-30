@@ -2,11 +2,12 @@ from support.calls import replay, said, show_response, spoken_digits
 
 NPI = "1234567893"
 TAX_ID = "123456789"
+CALLER = {"caller_first_name": "Mike", "caller_last_initial": "S"}
 
 ASKED = [
     (
         "user",
-        "Thank you so much for that one, Annie. And may I know what specific "
+        "Thank you so much for that one, Mike. And may I know what specific "
         "benefit information you need to know for this patient?",
     ),
     ("assistant", "I'm looking to check physical therapy benefits for this member."),
@@ -26,7 +27,7 @@ ASKED = [
 
 SAID_OUT = (
     "So while tracking that one for you, you can also double check the benefits "
-    "in our portal at u h c provider dot com. And showing here, Annie, that this "
+    "in our portal at u h c provider dot com. And showing here, Mike, that this "
     "provider is out of network under this patient account. And for the coverage, "
     "that is ninety dollars co pay for each Medicare covered physical therapy visit."
 )
@@ -61,6 +62,7 @@ async def test_a_representative_s_other_network_is_checked_again(
     session, start_assistant, llm
 ):
     agent = await start_assistant(
+        **CALLER,
         network_benefit_scope="provider_network",
         contract_network="in_network",
         npi=NPI,
@@ -94,6 +96,7 @@ async def test_an_answer_that_agrees_with_the_records_moves_on(
     session, start_assistant, llm
 ):
     agent = await start_assistant(
+        **CALLER,
         network_benefit_scope="provider_network",
         contract_network="in_network",
         npi=NPI,
@@ -128,6 +131,7 @@ async def test_a_dispute_that_stands_collects_both_networks(
     session, start_assistant, llm
 ):
     agent = await start_assistant(
+        **CALLER,
         network_benefit_scope="provider_network",
         contract_network="in_network",
         npi=NPI,
@@ -158,6 +162,7 @@ async def test_are_you_contracted_is_answered_from_the_records(
     session, start_assistant, llm
 ):
     agent = await start_assistant(
+        **CALLER,
         network_benefit_scope="provider_network",
         contract_network="in_network",
         npi=NPI,
@@ -210,6 +215,7 @@ async def test_are_you_contracted_without_records_is_not_answered_with_theirs(
     session, start_assistant, llm
 ):
     agent = await start_assistant(
+        **CALLER,
         network_benefit_scope="provider_network",
         npi=NPI,
         tax_id=TAX_ID,
@@ -259,6 +265,7 @@ async def test_in_or_out_of_network_is_turned_back_before_they_answer(
     session, start_assistant, llm
 ):
     agent = await start_assistant(
+        **CALLER,
         network_benefit_scope="provider_network",
         contract_network="in_network",
         npi=NPI,
@@ -289,6 +296,7 @@ async def test_a_volunteered_other_network_is_checked_in_both_networks_scope(
     session, start_assistant, llm
 ):
     agent = await start_assistant(
+        **CALLER,
         network_benefit_scope="both_networks",
         contract_network="in_network",
         npi=NPI,

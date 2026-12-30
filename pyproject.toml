@@ -3,28 +3,28 @@ name = "livekit-voice-agent"
 version = "0.1.0"
 requires-python = ">=3.14"
 dependencies = [
-    "boto3>=1.44.18",
+    "boto3>=1.45.8",
     "botocore>=1.43.91",
     "jinja2>=3.1.6",
-    "livekit-agents[elevenlabs,silero,turn-detector]>=1.9.0",
+    "livekit-agents[elevenlabs,silero,turn-detector]>=1.9.7",
     "livekit-plugins-noise-cancellation>=0.3.3",
     "opentelemetry-exporter-otlp-proto-http>=1.45.3",
     "opentelemetry-sdk>=1.44.0",
-    "protobuf>=7.36.2",
+    "protobuf>=7.37.1",
     "pydantic>=2.14.4",
-    "python-dotenv>=1.2.4",
+    "python-dotenv>=1.2.5",
 ]
 
 [dependency-groups]
 dev = [
     "aiohttp>=3.14.5",
     "deptry>=0.23.0",
-    "mypy>=2.4.1",
+    "mypy>=2.5.0",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
     "pytest-repeat>=0.9.4",
-    "pytest-xdist>=3.8.0",
-    "ruff>=0.17.6",
+    "pytest-xdist>=3.9.0",
+    "ruff>=0.17.8",
 ]
 
 [tool.pytest.ini_options]
@@ -51,7 +51,7 @@ python_version = "3.14"
 ignore_missing_imports = true
 
 [tool.deptry]
-known_first_party = ["agent", "call_reference", "dispatch", "interview", "models", "navigator", "pass_rates", "prompts", "recording", "report", "support", "tracing", "voices"]
+known_first_party = ["agent", "call_reference", "dispatch", "interview", "line_guard", "live", "models", "navigator", "pass_rates", "prompts", "recording", "report", "support", "takeover", "tracing", "voices"]
 # Tests are scanned too; pytest and aiohttp are only imported there.
 exclude = ["venv", "\\.venv", "\\.git"]
 

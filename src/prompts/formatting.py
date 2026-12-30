@@ -29,55 +29,27 @@ NATO_ALPHABET: dict[str, str] = {
     "z": "zulu",
 }
 
-
-def nato_spell(word: str) -> str:
-    parts = [
-        f"{ch.upper()} as in {NATO_ALPHABET[ch]}"
-        for ch in word.lower()
-        if ch in NATO_ALPHABET
-    ]
-    return ", ".join(parts)
-
-
-PAUSE = " ... "
-
-_DIGIT_WORDS = "zero one two three four five six seven eight nine".split()
-
-
-def speak_digits(s: str) -> str:
-    return ", ".join(_DIGIT_WORDS[int(ch)] for ch in s if ch.isdecimal())
-
-
-def speak_phone(s: str) -> str:
-    digits = [ch for ch in s if ch.isdecimal()]
-    if len(digits) == 11 and digits[0] == "1":
-        digits = digits[1:]
-    return _speak_three_three_four(digits)
-
-
-def speak_npi(s: str) -> str:
-    return _speak_three_three_four([ch for ch in s if ch.isdecimal()])
-
-
-def _speak_grouped(digits: list[str], sizes: tuple[int, ...]) -> str:
-    if len(digits) != sum(sizes):
-        return speak_digits("".join(digits))
-    groups, start = [], 0
-    for size in sizes:
-        groups.append("".join(digits[start : start + size]))
-        start += size
-    return PAUSE.join(speak_digits(group) for group in groups)
-
-
-def _speak_three_three_four(digits: list[str]) -> str:
-    return _speak_grouped(digits, (3, 3, 4))
-
-
-def speak_tax_id(s: str) -> str:
-    return _speak_grouped([ch for ch in s if ch.isdecimal()], (2, 7))
-
-
 _MIN_RANGE_RUN = 3
+
+
+def digits(s: str) -> str:
+    return "".join(ch for ch in s if "0" <= ch <= "9")
+
+
+def phone_digits(s: str) -> str:
+    number = digits(s)
+    if len(number) == 11 and number[0] == "1":
+        return number[1:]
+    return number
+
+
+def spell(s: str) -> str:
+    return ", ".join(ch.upper() for ch in s if ch.isalpha())
+
+
+def spoken_code(s: str) -> str:
+    kept = "".join(ch for ch in s.upper() if ch.isalnum() or ch.isspace())
+    return " ".join(kept.split()) or s.strip()
 
 
 def speak_cpt_codes(codes: list[str]) -> str:
@@ -102,25 +74,13 @@ def speak_cpt_codes(codes: list[str]) -> str:
     collapsed_any = False
     for run in runs:
         if len(run) >= _MIN_RANGE_RUN:
-            spoken.append(f"{speak_digits(run[0])}{PAUSE}to {speak_digits(run[-1])}")
+            spoken.append(f"{run[0]} to {run[-1]}")
             collapsed_any = True
         else:
-            spoken.extend(speak_code(code) for code in run)
+            spoken.extend(run)
     if collapsed_any and len(spoken) > 1 and len(runs[-1]) < _MIN_RANGE_RUN:
         spoken[-1] = f"and {spoken[-1]}"
-    return PAUSE.join(spoken)
-
-
-def speak_code(code: str) -> str:
-    parts: list[str] = []
-    for ch in code.lower():
-        if ch in NATO_ALPHABET:
-            parts.append(f"{ch.upper()} as in {NATO_ALPHABET[ch]}")
-        elif ch.isdecimal():
-            parts.append(_DIGIT_WORDS[int(ch)])
-        elif ch == ".":
-            parts.append("point")
-    return ", ".join(parts)
+    return ", ".join(spoken)
 
 
 _SPOKEN_PLACES = {
@@ -145,17 +105,38 @@ def speak_places(locations: list[str]) -> str:
     return ", ".join(places[:-1]) + ", and " + places[-1]
 
 
+IMAGING_SERVICE_TYPES = frozenset(
+    {
+        "mri_cat_scan",
+        "diagnostic_medical",
+        "diagnostic_x_ray",
+        "mammogram_low_risk_patient",
+    }
+)
+
 _SERVICE_LABELS = {
     "mental_health": "ABA therapy",
     "mental_health_provider_outpatient": "ABA therapy",
     "physical_therapy": "physical therapy",
     "occupational_therapy": "occupational therapy",
     "speech_therapy": "speech therapy",
+    "mri_cat_scan": "diagnostic imaging",
+    "diagnostic_medical": "diagnostic imaging",
+    "diagnostic_x_ray": "diagnostic imaging",
+    "mammogram_low_risk_patient": "mammography",
 }
 
 
 def service_label(service_type: str) -> str:
     return _SERVICE_LABELS[service_type]
+
+
+def provider_specialty(service_type: str) -> str:
+    return (
+        "radiology"
+        if service_type in IMAGING_SERVICE_TYPES
+        else service_label(service_type)
+    )
 
 
 def date_digits(day: date) -> str:

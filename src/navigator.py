@@ -1,3 +1,5 @@
+import asyncio
+import contextlib
 import logging
 from collections.abc import Mapping
 from datetime import date
@@ -7,6 +9,8 @@ from livekit.agents import (
     Agent,
     RunContext,
     TurnHandlingOptions,
+    UserInputTranscribedEvent,
+    UserStateChangedEvent,
     function_tool,
     llm,
 )
@@ -17,8 +21,16 @@ from livekit.agents.inference.llm import ReasoningEffort
 
 from dispatch import CallSpec
 from interview import InterviewAgent
+from live import live_lines
 from models import tool_calling_llm
 from prompts import Phase, call_date_today, instructions
+from takeover import (
+    HandoverAgent,
+    announce_phase,
+    call_room,
+    person_on_call,
+    person_taking_the_call,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -58,12 +70,70 @@ def navigator_llms() -> dict[Phase, llm.LLM]:
     return {"menu": navigator_llm("menu"), "hold": navigator_llm("hold")}
 
 
+LINE_NOISE_WAIT_S: Final = 5.0
+
+NOT_SAID = (
+    "Not said: the line said more before you spoke, so nothing reached it. Answer "
+    "what it asks once it has finished."
+)
+
+NOT_KEYED = "Stopped: a person took the call, so the rest was not keyed."
+
+
+class LineSpeech:
+    def __init__(self, *, noise_wait_s: float = LINE_NOISE_WAIT_S) -> None:
+        self._noise_wait_s = noise_wait_s
+        self._speaking = False
+        self._words_unseen = False
+        self._given_up = False
+        self._changed = asyncio.Event()
+
+    def join(self, *, speaking: bool) -> None:
+        self._speaking = speaking
+
+    def on_user_state_changed(self, event: UserStateChangedEvent) -> None:
+        self._speaking = event.new_state == "speaking"
+        self._changed.set()
+
+    def on_user_input_transcribed(self, event: UserInputTranscribedEvent) -> None:
+        if event.transcript.strip():
+            self._words_unseen = True
+            self._changed.set()
+
+    def planning(self) -> None:
+        self._words_unseen = False
+
+    def give_up(self) -> None:
+        self._given_up = True
+        self._changed.set()
+
+    async def answerable(self) -> bool:
+        with contextlib.suppress(TimeoutError):
+            async with asyncio.timeout(self._noise_wait_s):
+                while self._speaking and not self._words_unseen and not self._given_up:
+                    self._changed.clear()
+                    await self._changed.wait()
+        return not self._words_unseen and not self._given_up
+
+
 PhoneKey = Literal["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "*", "#"]
 
 
 @function_tool(description=sdk_send_dtmf_events.info.description)
 async def send_dtmf_events(ctx: RunContext, events: list[PhoneKey]) -> llm.ToolResult:
-    return await sdk_send_dtmf_events(ctx, [DtmfEvent(key) for key in events])
+    live = live_lines()
+    for sent, key in enumerate(events):
+        if person_taking_the_call(call_room()) is not None:
+            logger.info(
+                "A person takes the call; %d keys left unsent", len(events) - sent
+            )
+            return llm.ToolResult(NOT_KEYED, reply_required=False)
+        await sdk_send_dtmf_events(ctx, [DtmfEvent(key)])
+        if live is not None:
+            live.pressed(key)
+    return llm.ToolResult(
+        f"Successfully sent DTMF events: {', '.join(events)}", reply_required=False
+    )
 
 
 class _PhoneSystemAgent(Agent):
@@ -94,10 +164,26 @@ class _PhoneSystemAgent(Agent):
             tools=[send_dtmf_events, *end_call_tool.tools],
         )
         self._spec = spec
+        self._phase = phase
         self._call_date = call_date
         self._llm_model = llm_model
+        self._line = LineSpeech()
+
+    async def on_enter(self) -> None:
+        self._line.join(speaking=self.session.user_state == "speaking")
+        self.session.on("user_state_changed", self._line.on_user_state_changed)
+        self.session.on("user_input_transcribed", self._line.on_user_input_transcribed)
+        await announce_phase(self._phase)
+
+    def step_aside(self) -> None:
+        self._line.give_up()
+
+    async def on_exit(self) -> None:
+        self.session.off("user_state_changed", self._line.on_user_state_changed)
+        self.session.off("user_input_transcribed", self._line.on_user_input_transcribed)
 
     async def llm_node(self, chat_ctx, tools, model_settings):
+        self._line.planning()
         async with self._llm_model.chat(
             chat_ctx=chat_ctx,
             tools=tools,
@@ -115,39 +201,74 @@ class _PhoneSystemAgent(Agent):
         Use it while the system is still talking or listing options, is looking
         up an entry you just gave it, or, once you are holding for a
         representative, is playing hold music or announcing a wait time. Never acknowledge a recording out loud.
+        Never use it when the system says it did not hear you, asks whether you
+        are there, or asks for a response: it is waiting on you, so answer again.
         Do not combine this with speech or another tool. After another action,
         finish the turn; the session already listens for the line's response.
         """
 
     @function_tool()
-    async def speak(self, text: str) -> None:
+    async def speak(self, text: str) -> llm.ToolResult | None:
         """Say these exact words into the line: a choice or an answer in words.
 
         A choice the system names no key for is answered only with this tool.
         Numbers are keyed instead, unless the system heard nothing when they were.
+        If the line says more before they go out, they are not said.
 
         Args:
-            text: Only the words the menu asked for, e.g. "benefits and eligibility".
+            text: Only the words the menu asked for, e.g. "benefits and
+                eligibility" where it lists that option; a choice or an answer to
+                an open question in a few words, such as "representative".
                 For a value, use THIS CALL; write identifiers digit by digit with
                 spaces ("0 0 1 2") so they are read as digits, and a date as a date.
         """
+        if not await self._line.answerable():
+            logger.info("The line talked over a pending answer; leaving it unsaid")
+            return llm.ToolResult(NOT_SAID, reply_required=False)
         self.session.say(text, add_to_chat_ctx=False)
+        return None
 
     @function_tool()
-    async def representative_answered(self, opening: str) -> InterviewAgent:
+    async def representative_answered(
+        self, opening: str
+    ) -> InterviewAgent | HandoverAgent:
         """Hand off only after a live human speaks, not when the IVR offers or starts a transfer.
 
         Args:
             opening: Your reply to the representative, spoken the moment you hand
                 off, following WHEN A PERSON ANSWERS.
         """
+        pickup = _from_the_pickup(self.chat_ctx)
+        person = person_on_call(call_room())
+        if person is not None:
+            logger.info("Representative answered; a person on the call takes over")
+            return HandoverAgent(
+                person=person.identity,
+                opening_heard=_said_at(pickup),
+                chat_ctx=pickup,
+            )
         logger.info("Representative answered; handing off to the interview")
         return InterviewAgent(
             spec=self._spec,
-            chat_ctx=self.chat_ctx.copy(exclude_instructions=True),
+            chat_ctx=pickup,
             call_date=self._call_date,
             opening=opening,
         )
+
+
+def _from_the_pickup(chat_ctx: llm.ChatContext) -> llm.ChatContext:
+    said: list[llm.ChatItem] = [
+        item
+        for item in chat_ctx.items
+        if item.type == "message" and item.role == "user"
+    ]
+    return llm.ChatContext(said[-1:])
+
+
+def _said_at(pickup: llm.ChatContext) -> str:
+    return " ".join(
+        item.text_content or "" for item in pickup.items if item.type == "message"
+    )
 
 
 class HoldAgent(_PhoneSystemAgent):

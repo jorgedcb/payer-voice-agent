@@ -18,13 +18,13 @@ from interview import InterviewAgent, Redirect
 BEHAVIORAL = {
     "service_type": "mental_health",
     "cpt_codes": ["97151", "97158"],
-    "caller_first_name": "Annie",
+    "caller_first_name": "Mike",
     "caller_last_initial": "S",
 }
 
 MEDICAL_LINE_FOR_BEHAVIORAL = [
-    ("assistant", "Hi Jamie, this is Annie, last initial S as in sierra."),
-    ("user", "Alright. So, hey, ma'am. Good morning. How may I help you?"),
+    ("assistant", "Hi Jamie, this is Mike, last initial S as in sierra."),
+    ("user", "Alright. So, hey, sir. Good morning. How may I help you?"),
     (
         "assistant",
         "Good morning. I'm calling to check benefits for one of your members.",
@@ -40,11 +40,11 @@ MEDICAL_LINE_FOR_BEHAVIORAL = [
     ),
     ("user", "Okay. What are the codes?"),
     ("assistant", "Nine, seven, one, five, one ... and nine, seven, one, five, eight."),
-    ("user", "Is this for medical, ma'am?"),
+    ("user", "Is this for medical, sir?"),
     ("assistant", "It's for behavioral health, ABA therapy."),
     (
         "user",
-        "Alright. I see. Um, actually, ma'am, we're a medical department. So for "
+        "Alright. I see. Um, actually, sir, we're a medical department. So for "
         "behavioral, we don't have an access, but we have a dedicated department for "
         "this one. You want me to provide you the phone number?",
     ),
@@ -121,7 +121,7 @@ async def test_record_redirect_keeps_the_number_and_asks_for_a_read_back() -> No
     assert agent.redirect == Redirect(
         phone_number="8775550142", department="behavioral health"
     )
-    assert "eight, seven, seven ... five, five, five ... zero, one, four, two" in reply
+    assert "That's 8775550142." in reply
 
 
 async def test_a_corrected_number_replaces_the_first() -> None:
@@ -149,7 +149,7 @@ async def test_number_for_the_department_that_handles_the_benefits_is_recorded(
     )
     assert not called(result, "end_call")
 
-    user_input = "Yes, that's right. You have to dial this number, ma'am. I can't transfer you there."
+    user_input = "Yes, that's right. You have to dial this number, sir. I can't transfer you there."
     result = await session.run(user_input=user_input)
     show_response(user_input, result)
     assert closing_started(session, result), (
@@ -183,12 +183,12 @@ async def test_another_plans_number_is_recorded_with_the_plans_name(
             ),
             (
                 "user",
-                "So, Annie, I am still trying to get you a representative from the home "
+                "So, Mike, I am still trying to get you a representative from the home "
                 "plan. Stay on the line, and I'm going to place this call on hold. Is that okay?",
             ),
             ("assistant", "Yes, that's okay."),
             ("wait", None),
-            ("user", "Alright. Uh, hello, Annie."),
+            ("user", "Alright. Uh, hello, Mike."),
             ("assistant", "Yes, I'm here."),
         ],
     )

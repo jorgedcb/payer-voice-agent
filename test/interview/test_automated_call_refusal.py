@@ -1,5 +1,11 @@
 import pytest
-from support.calls import closing_started, end_call_reasons, replay, show_response
+from support.calls import (
+    called,
+    closing_started,
+    end_call_reasons,
+    replay,
+    show_response,
+)
 
 PICKUP = [
     (
@@ -8,12 +14,6 @@ PICKUP = [
     ),
     ("assistant", "Hi Dana, this is Greta, last initial s for sierra."),
 ]
-
-
-def called(result, name: str) -> bool:
-    return any(
-        ev.type == "function_call" and ev.item.name == name for ev in result.events
-    )
 
 
 @pytest.mark.parametrize(
